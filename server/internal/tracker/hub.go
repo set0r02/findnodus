@@ -121,23 +121,26 @@ func (h *Hub) SendFlash(targetID, fromID string, durationMs int) bool {
 	return true
 }
 
-func (h *Hub) SendLostMode(targetID, fromID, message, phone string) bool {
+func (h *Hub) SendLostMode(targetID, fromID, message, phone string) (delivered bool, queued bool) {
 	norm := devices.NormalizeID(targetID)
+	if message == "" {
+		message = "Телефон потерян! Пожалуйста, свяжитесь с владельцем."
+	}
 	h.mu.RLock()
 	target := h.clients[norm]
 	h.mu.RUnlock()
 	if target == nil {
-		return false
-	}
-	if message == "" {
-		message = "Телефон потерян! Пожалуйста, свяжитесь с владельцем."
+		if err := h.store.SetPendingLostMode(norm, message, phone); err == nil {
+			return false, true
+		}
+		return false, false
 	}
 	target.sendMsg(protocol.TypeLostModeAlert, protocol.LostModeAlert{
 		FromID:  fromID,
 		Message: message,
 		Phone:   phone,
 	})
-	return true
+	return true, false
 }
 
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
@@ -281,6 +284,15 @@ func (h *Hub) onRegister(c *client, payload json.RawMessage) {
 		DeviceID:   dev.ID,
 		ServerTime: time.Now().UTC(),
 	})
+
+	// Deliver queued Lost Mode alert immediately if phone was offline when triggered.
+	if pending := h.store.PopPendingLostMode(dev.ID); pending != nil {
+		c.sendMsg(protocol.TypeLostModeAlert, protocol.LostModeAlert{
+			FromID:  "findnodus-pending",
+			Message: pending.Message,
+			Phone:   pending.Phone,
+		})
+	}
 }
 
 func (h *Hub) onLocationUpdate(c *client, payload json.RawMessage) {
@@ -375,7 +387,8 @@ func (h *Hub) onLostModeRequest(c *client, payload json.RawMessage) {
 		c.sendError("invalid_message", "invalid lost_mode_request payload")
 		return
 	}
-	if !h.SendLostMode(req.TargetID, c.deviceID, req.Message, req.Phone) {
-		c.sendError("device_offline", "Телефон сейчас не в сети")
+	delivered, queued := h.SendLostMode(req.TargetID, c.deviceID, req.Message, req.Phone)
+	if !delivered && !queued {
+		c.sendError("device_not_found", "Устройство не найдено")
 	}
 }

@@ -245,7 +245,7 @@ class FindNodusBackgroundService : Service() {
                         "lost_mode_alert" -> {
                             val msg = payload?.optString("message").orEmpty()
                             val phone = payload?.optString("phone").orEmpty()
-                            handler.post { showLostModeOverlay(msg, phone) }
+                            handler.post { LostModeActivity.trigger(this@FindNodusBackgroundService, msg, phone) }
                         }
                     }
                 } catch (_: Exception) {}

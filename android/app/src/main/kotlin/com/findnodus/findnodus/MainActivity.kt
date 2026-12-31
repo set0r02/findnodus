@@ -140,12 +140,7 @@ class MainActivity : FlutterActivity() {
                 "showLostMode" -> {
                     val message = call.argument<String>("message").orEmpty()
                     val phone = call.argument<String>("phone").orEmpty()
-                    val lostIntent = Intent(this, LostModeActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra(LostModeActivity.EXTRA_MESSAGE, message)
-                        putExtra(LostModeActivity.EXTRA_PHONE, phone)
-                    }
-                    startActivity(lostIntent)
+                    LostModeActivity.trigger(this, message, phone)
                     result.success(true)
                 }
                 "openUrl" -> {

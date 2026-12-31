@@ -1,13 +1,22 @@
 package com.findnodus.findnodus
 
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.WindowManager
@@ -19,6 +28,92 @@ class LostModeActivity : Activity() {
     companion object {
         const val EXTRA_MESSAGE = "lost_message"
         const val EXTRA_PHONE = "lost_phone"
+        private const val ALERT_CHANNEL_ID = "findnodus_lost_alert"
+        private const val ALERT_NOTIF_ID = 8091
+
+        fun trigger(context: Context, message: String, phone: String) {
+            val text = if (message.isNotBlank()) message else "Телефон потерян! Пожалуйста, свяжитесь с владельцем."
+            val appCtx = context.applicationContext
+
+            // 1. Play distinct 3-second emergency alarm tone (different from 0.5s ring beep).
+            playLostModeAlarm3s()
+
+            // 2. Always post high-priority notification (visible in notification bar & lock screen).
+            val lostIntent = Intent(appCtx, LostModeActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                )
+                putExtra(EXTRA_MESSAGE, text)
+                putExtra(EXTRA_PHONE, phone)
+            }
+
+            try {
+                val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                if (mgr != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val ch = NotificationChannel(
+                            ALERT_CHANNEL_ID,
+                            "FindNodus — Режим пропажи",
+                            NotificationManager.IMPORTANCE_HIGH
+                        ).apply {
+                            description = "Срочные уведомления режима пропажи"
+                            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                        }
+                        mgr.createNotificationChannel(ch)
+                    }
+                    val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    } else {
+                        PendingIntent.FLAG_UPDATE_CURRENT
+                    }
+                    val fullPi = PendingIntent.getActivity(appCtx, ALERT_NOTIF_ID, lostIntent, piFlags)
+                    val body = if (phone.isNotBlank()) "$text\nТел: $phone" else text
+
+                    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Notification.Builder(appCtx, ALERT_CHANNEL_ID)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        Notification.Builder(appCtx)
+                    }
+
+                    val notif = builder
+                        .setContentTitle("FindNodus • Режим пропажи")
+                        .setContentText(body)
+                        .setStyle(Notification.BigTextStyle().bigText(body))
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setCategory(Notification.CATEGORY_ALARM)
+                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+                        .setFullScreenIntent(fullPi, true)
+                        .setContentIntent(fullPi)
+                        .setAutoCancel(true)
+                        .build()
+
+                    mgr.notify(ALERT_NOTIF_ID, notif)
+                }
+            } catch (_: Exception) {}
+
+            // 3. Also launch lock-screen overlay activity directly.
+            try {
+                appCtx.startActivity(lostIntent)
+            } catch (_: Exception) {}
+        }
+
+        private fun playLostModeAlarm3s() {
+            try {
+                val handler = Handler(Looper.getMainLooper())
+                val tone = ToneGenerator(AudioManager.STREAM_ALARM, 100)
+                // Distinct emergency ringback cadence for 3 seconds (3000 ms).
+                tone.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 3000)
+                handler.postDelayed({
+                    try {
+                        tone.stopTone()
+                        tone.release()
+                    } catch (_: Exception) {}
+                }, 3150L)
+            } catch (_: Exception) {}
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

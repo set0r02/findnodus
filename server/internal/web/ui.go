@@ -178,12 +178,23 @@ func (h *Handlers) LostModeDevice(w http.ResponseWriter, r *http.Request) {
 		Phone   string `json:"phone"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if !h.hub.SendLostMode(id, "findnodus-web", body.Message, body.Phone) {
-		w.WriteHeader(http.StatusConflict)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Телефон сейчас не в сети"})
+	delivered, queued := h.hub.SendLostMode(id, "findnodus-web", body.Message, body.Phone)
+	if !delivered && !queued {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Устройство не найдено"})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
+	if queued {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status": "queued",
+			"info":   "Телефон сейчас офлайн — режим пропажи сработает автоматически, как только он включится!",
+		})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"status": "ok",
+		"info":   "Экран «Режим пропажи» и тревога (3 сек) отправлены на телефон!",
+	})
 }
 
 func (h *Handlers) RedirectToFind(w http.ResponseWriter, r *http.Request) {
@@ -551,7 +562,7 @@ async function sendLostMode() {
     body: JSON.stringify({ message, phone })
   });
   const d = await res.json();
-  msg.textContent = res.ok ? 'Экран «Режим пропажи» отправлен на телефон!' : (d.error || 'Не удалось отправить');
+  msg.textContent = res.ok ? (d.info || 'Экран «Режим пропажи» отправлен на телефон!') : (d.error || 'Не удалось отправить');
 }
 </script>
 </body>
@@ -674,7 +685,7 @@ async function sendLostPrompt(id) {
     body: JSON.stringify({ message, phone })
   });
   const d = await res.json();
-  msg.textContent = res.ok ? ('Режим пропажи отправлен на ' + fmtId(id)) : (d.error || 'Не удалось отправить');
+  msg.textContent = res.ok ? (d.info || ('Режим пропажи отправлен на ' + fmtId(id))) : (d.error || 'Не удалось отправить');
 }
 
 async function loadDevices(shouldFit) {

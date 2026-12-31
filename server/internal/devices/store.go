@@ -43,15 +43,21 @@ type RoutePoint struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type LostModePending struct {
+	Message string `json:"message"`
+	Phone   string `json:"phone,omitempty"`
+}
+
 type Device struct {
-	ID           string       `json:"id"`
-	HardwareID   string       `json:"hardware_id,omitempty"`
-	Name         string       `json:"name"`
-	Platform     string       `json:"platform"`
-	LastLocation *Location    `json:"last_location,omitempty"`
-	History      []RoutePoint `json:"history,omitempty"`
-	CreatedAt    time.Time    `json:"created_at"`
-	LastSeenAt   time.Time    `json:"last_seen_at"`
+	ID              string           `json:"id"`
+	HardwareID      string           `json:"hardware_id,omitempty"`
+	Name            string           `json:"name"`
+	Platform        string           `json:"platform"`
+	LastLocation    *Location        `json:"last_location,omitempty"`
+	History         []RoutePoint     `json:"history,omitempty"`
+	PendingLostMode *LostModePending `json:"pending_lost_mode,omitempty"`
+	CreatedAt       time.Time        `json:"created_at"`
+	LastSeenAt      time.Time        `json:"last_seen_at"`
 }
 
 type Store struct {
@@ -198,6 +204,30 @@ func (s *Store) UpdateLocation(id string, loc Location) error {
 	}
 
 	return s.saveLocked()
+}
+
+func (s *Store) SetPendingLostMode(id, message, phone string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dev, ok := s.devices[NormalizeID(id)]
+	if !ok {
+		return ErrNotFound
+	}
+	dev.PendingLostMode = &LostModePending{Message: message, Phone: phone}
+	return s.saveLocked()
+}
+
+func (s *Store) PopPendingLostMode(id string) *LostModePending {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dev, ok := s.devices[NormalizeID(id)]
+	if !ok || dev.PendingLostMode == nil {
+		return nil
+	}
+	pending := *dev.PendingLostMode
+	dev.PendingLostMode = nil
+	_ = s.saveLocked()
+	return &pending
 }
 
 func (s *Store) Get(id string) (*Device, error) {

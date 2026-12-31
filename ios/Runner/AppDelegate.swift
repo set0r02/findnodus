@@ -96,6 +96,18 @@ import UserNotifications
   }
 
   private func postLostModeNotification(message: String, phone: String) {
+    // Distinct 3-second alarm cadence on iOS
+    AudioServicesPlaySystemSound(1005)
+    AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+      AudioServicesPlaySystemSound(1005)
+      AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+      AudioServicesPlaySystemSound(1005)
+      AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
+
     let center = UNUserNotificationCenter.current()
     center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
       guard granted else { return }
