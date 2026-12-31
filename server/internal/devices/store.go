@@ -2,6 +2,8 @@ package devices
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -120,9 +122,19 @@ func (s *Store) Register(preferredID, hardwareID, name, platform string) (*Devic
 		}
 	}
 
-	id, err := s.generateUniqueIDLocked()
-	if err != nil {
-		return nil, err
+	var id string
+	var err error
+	if hw != "" {
+		cand := DeriveIDFromHardware(hw)
+		if _, exists := s.devices[cand]; !exists {
+			id = cand
+		}
+	}
+	if id == "" {
+		id, err = s.generateUniqueIDLocked()
+		if err != nil {
+			return nil, err
+		}
 	}
 	dev := &Device{
 		ID:         id,
@@ -238,6 +250,13 @@ func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
 		math.Cos(lat1*math.Pi/180.0)*math.Cos(lat2*math.Pi/180.0)*
 			math.Sin(dLon/2)*math.Sin(dLon/2)
 	return r * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+}
+
+// DeriveIDFromHardware computes the exact same deterministic 9-digit ID as NetNodus.
+func DeriveIDFromHardware(hardwareID string) string {
+	sum := sha256.Sum256([]byte("nodus-id-v1:" + strings.TrimSpace(hardwareID)))
+	val := binary.BigEndian.Uint64(sum[:8])
+	return fmt.Sprintf("%09d", (val%900_000_000)+100_000_000)
 }
 
 func (s *Store) generateUniqueIDLocked() (string, error) {

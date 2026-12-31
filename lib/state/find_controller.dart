@@ -47,7 +47,7 @@ class FindController extends ChangeNotifier {
   String? _statusMessage;
   String? _errorMessage;
 
-  String _appVersion = '1.0.3';
+  String _appVersion = '1.0.4';
   String? _availableUpdateVersion;
   String? _availableUpdateNotes;
   String? _availableUpdateUrl;

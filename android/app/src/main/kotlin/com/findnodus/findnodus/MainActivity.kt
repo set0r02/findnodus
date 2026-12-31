@@ -171,7 +171,7 @@ class MainActivity : FlutterActivity() {
     private fun getStableHardwareId(): String {
         val raw = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
         val seed = if (!raw.isNullOrBlank() && raw != "9774d56d682e549c") {
-            "findnodus-android-$raw"
+            "nodus-device-android:$raw"
         } else {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val saved = prefs.getString("fallback_hw_seed", null)

@@ -142,7 +142,7 @@ import UserNotifications
   private func getStableHardwareId() -> String {
     let seed: String
     if let vendorId = UIDevice.current.identifierForVendor?.uuidString, !vendorId.isEmpty {
-      seed = "findnodus-ios-\(vendorId)"
+      seed = "nodus-device-ios:\(vendorId)"
     } else if let saved = UserDefaults.standard.string(forKey: prefsPrefix + "fallback_hw_seed"), !saved.isEmpty {
       seed = saved
     } else {
