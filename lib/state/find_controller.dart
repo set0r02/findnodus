@@ -15,7 +15,7 @@ class FindController extends ChangeNotifier {
   })  : _bridge = bridge ?? DeviceBridge(),
         _client = client ?? SignalingClient();
 
-  static const String defaultServerUrl = 'ws://192.168.1.138:8090/ws';
+  static const String defaultServerUrl = 'wss://findnodus.duckdns.org/ws';
   static const String _prefServerUrl = 'server_url';
   static const String _prefDeviceId = 'device_id';
   static const String _prefLastTarget = 'last_target_id';
@@ -47,7 +47,7 @@ class FindController extends ChangeNotifier {
   String? _statusMessage;
   String? _errorMessage;
 
-  String _appVersion = '1.0.2';
+  String _appVersion = '1.0.3';
   String? _availableUpdateVersion;
   String? _availableUpdateNotes;
   String? _availableUpdateUrl;
@@ -287,6 +287,20 @@ class FindController extends ChangeNotifier {
       final body = await res.transform(utf8.decoder).join();
       final data = jsonDecode(body);
       if (data is! Map<String, dynamic>) return;
+      final redirectRaw = data['redirect_server_url'] is String
+          ? (data['redirect_server_url'] as String).trim()
+          : '';
+      if (redirectRaw.isNotEmpty) {
+        final normalizedRedirect = normalizeServerUrl(redirectRaw);
+        if (normalizedRedirect.isNotEmpty && normalizedRedirect != _serverUrl) {
+          _serverUrl = normalizedRedirect;
+          await _bridge.savePref(_prefServerUrl, _serverUrl);
+          notifyListeners();
+          unawaited(connect());
+          return;
+        }
+      }
+
       final hasApk = data['has_apk'] == true;
       final remoteVer = data['version'] is String ? (data['version'] as String).trim() : '';
       final apkPath = data['apk_path'] is String ? (data['apk_path'] as String).trim() : '/updates/FindNodus.apk';

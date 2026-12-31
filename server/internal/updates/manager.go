@@ -12,12 +12,13 @@ import (
 )
 
 type ReleaseInfo struct {
-	Version   string    `json:"version"`
-	Notes     string    `json:"notes,omitempty"`
-	FileSize  int64     `json:"file_size,omitempty"`
-	HasAPK    bool      `json:"has_apk"`
-	APKPath   string    `json:"apk_path,omitempty"`
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	Version           string    `json:"version"`
+	Notes             string    `json:"notes,omitempty"`
+	FileSize          int64     `json:"file_size,omitempty"`
+	HasAPK            bool      `json:"has_apk"`
+	APKPath           string    `json:"apk_path,omitempty"`
+	RedirectServerURL string    `json:"redirect_server_url,omitempty"`
+	UpdatedAt         time.Time `json:"updated_at,omitempty"`
 }
 
 type Manager struct {
@@ -143,12 +144,13 @@ func (m *Manager) HandleUploadAPK(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := ReleaseInfo{
-		Version:   version,
-		Notes:     notes,
-		FileSize:  written,
-		HasAPK:    true,
-		APKPath:   "/updates/FindNodus.apk",
-		UpdatedAt: time.Now().UTC(),
+		Version:           version,
+		Notes:             notes,
+		FileSize:          written,
+		HasAPK:            true,
+		APKPath:           "/updates/FindNodus.apk",
+		RedirectServerURL: m.current.RedirectServerURL,
+		UpdatedAt:         time.Now().UTC(),
 	}
 	m.current = info
 	if b, err := json.MarshalIndent(info, "", "  "); err == nil {
@@ -156,5 +158,35 @@ func (m *Manager) HandleUploadAPK(w http.ResponseWriter, r *http.Request) {
 	}
 	m.mu.Unlock()
 
+	_ = json.NewEncoder(w).Encode(info)
+}
+
+func (m *Manager) HandleSetRedirect(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Используйте POST"})
+		return
+	}
+	var body struct {
+		RedirectServerURL string `json:"redirect_server_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Неверный формат JSON"})
+		return
+	}
+	if err := os.MkdirAll(m.dir, 0o755); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Ошибка папки data/updates"})
+		return
+	}
+	m.mu.Lock()
+	m.current.RedirectServerURL = strings.TrimSpace(body.RedirectServerURL)
+	if b, err := json.MarshalIndent(m.current, "", "  "); err == nil {
+		_ = os.WriteFile(m.metaPath, b, 0o644)
+	}
+	info := m.current
+	m.mu.Unlock()
 	_ = json.NewEncoder(w).Encode(info)
 }

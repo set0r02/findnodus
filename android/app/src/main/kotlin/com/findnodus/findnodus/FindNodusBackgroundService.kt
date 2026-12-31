@@ -42,7 +42,7 @@ class FindNodusBackgroundService : Service() {
         private const val PREFS_NAME = "findnodus_prefs"
         private const val CHANNEL_ID = "findnodus_bg_channel"
         private const val NOTIF_ID = 8090
-        private const val DEFAULT_SERVER_URL = "ws://192.168.1.138:8090/ws"
+        private const val DEFAULT_SERVER_URL = "wss://findnodus.duckdns.org/ws"
 
         @Volatile
         private var instance: FindNodusBackgroundService? = null

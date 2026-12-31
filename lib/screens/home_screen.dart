@@ -51,85 +51,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _openServerSheet() async {
-    final textCtrl = TextEditingController(text: _ctrl.serverUrl);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: PastelPalette.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            22,
-            20,
-            22,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: PastelPalette.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Адрес сервера',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: PastelPalette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Сохраняется автоматически — вводить заново при каждом запуске не нужно.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: PastelPalette.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: textCtrl,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: PastelPalette.textPrimary,
-                  fontSize: 14.5,
-                ),
-                decoration: const InputDecoration(
-                  hintText: '192.168.1.138 или ws://IP:8090/ws',
-                ),
-              ),
-              const SizedBox(height: 16),
-              _PastelGradientButton(
-                label: 'Сохранить и подключиться',
-                icon: Icons.check_rounded,
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  _ctrl.updateServerAndConnect(textCtrl.text);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    textCtrl.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -243,22 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
-          IconButton(
-            onPressed: _openServerSheet,
-            tooltip: 'Настройки сервера',
-            style: IconButton.styleFrom(
-              backgroundColor: PastelPalette.surface,
-              side: const BorderSide(color: PastelPalette.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(
-              Icons.tune_rounded,
-              color: PastelPalette.lavender,
-              size: 20,
-            ),
-          ),
         ],
       ),
     );
@@ -609,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Откройте в браузере http://<IP-сервера>:8090 — телефон сразу появится на живой карте OpenStreetMap.',
+                      'Откройте в браузере https://findnodus.duckdns.org/find и введите ваш ID — телефон сразу появится на живой карте OpenStreetMap.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: PastelPalette.textSecondary,

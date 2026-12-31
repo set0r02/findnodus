@@ -39,6 +39,7 @@ func main() {
 	mux.HandleFunc("/api/version", upd.HandleVersion)
 	mux.HandleFunc("/updates/FindNodus.apk", upd.HandleDownloadAPK)
 	mux.HandleFunc("/api/admin/upload-apk", ui.RequireAdmin(upd.HandleUploadAPK))
+	mux.HandleFunc("/api/admin/redirect-server", ui.RequireAdmin(upd.HandleSetRedirect))
 	mux.HandleFunc("/api/admin/devices", ui.RequireAdmin(ui.ListDevices))
 	mux.HandleFunc("/api/find", ui.FindLocation)
 	mux.HandleFunc("/api/find/ring", ui.RingDevice)

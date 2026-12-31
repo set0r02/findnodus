@@ -606,6 +606,20 @@ const adminHTML = `<!DOCTYPE html>
     </div>
     <div id="apkMsg" style="margin-top:10px;font-size:13px;color:var(--mint);min-height:18px;"></div>
   </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <div style="font-size:15px;font-weight:700;">Перенос на другой сервер (перенаправление приложений)</div>
+      <span id="redirectBadge" class="chip">Текущий сервер активен</span>
+    </div>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">Если вы переезжаете на новый домен или IP — укажите его здесь, и все телефоны автоматически переключатся на новый сервер.</div>
+    <div class="controls">
+      <input id="redirectUrl" placeholder="https://new-domain.com или 1.2.3.4:8090" style="font-size:14.5px;letter-spacing:0.3px;text-align:left;"/>
+      <button class="btn-primary" onclick="saveRedirect()">Перенаправить</button>
+      <button class="btn-ghost" onclick="clearRedirect()">Сбросить</button>
+    </div>
+    <div id="redirectMsg" style="margin-top:10px;font-size:13px;color:var(--mint);min-height:18px;"></div>
+  </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -766,7 +780,36 @@ async function loadCurrentRelease() {
     } else {
       badge.textContent = 'APK на сервере не загружен';
     }
+    const rBadge = document.getElementById('redirectBadge');
+    const rInput = document.getElementById('redirectUrl');
+    if (d && d.redirect_server_url) {
+      rBadge.textContent = 'Перенаправление → ' + d.redirect_server_url;
+      rBadge.className = 'chip charging';
+      if (!rInput.value) rInput.value = d.redirect_server_url;
+    } else {
+      rBadge.textContent = 'Текущий сервер активен';
+      rBadge.className = 'chip online';
+    }
   } catch (_) {}
+}
+
+async function saveRedirect() {
+  const url = document.getElementById('redirectUrl').value.trim();
+  const msg = document.getElementById('redirectMsg');
+  const res = await fetch('/api/admin/redirect-server', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ redirect_server_url: url })
+  });
+  const d = await res.json();
+  msg.style.color = res.ok ? 'var(--mint)' : 'var(--rose)';
+  msg.textContent = res.ok ? (url ? ('Готово! Приложения переедут на ' + url) : 'Перенаправление отключено.') : (d.error || 'Ошибка');
+  loadCurrentRelease();
+}
+
+async function clearRedirect() {
+  document.getElementById('redirectUrl').value = '';
+  await saveRedirect();
 }
 
 async function uploadApk() {
