@@ -4,6 +4,7 @@ import CommonCrypto
 import CoreLocation
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, CLLocationManagerDelegate {
@@ -71,6 +72,12 @@ import UIKit
       case "getAppVersion":
         let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         result(ver)
+      case "showLostMode":
+        let args = call.arguments as? [String: Any]
+        let msg = (args?["message"] as? String) ?? "Телефон потерян! Свяжитесь с владельцем."
+        let phone = (args?["phone"] as? String) ?? ""
+        self.postLostModeNotification(message: msg, phone: phone)
+        result(true)
       case "openUrl":
         let args = call.arguments as? [String: Any]
         if let urlStr = args?["url"] as? String, let url = URL(string: urlStr) {
@@ -85,6 +92,19 @@ import UIKit
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private func postLostModeNotification(message: String, phone: String) {
+    let center = UNUserNotificationCenter.current()
+    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+      guard granted else { return }
+      let content = UNMutableNotificationContent()
+      content.title = "FindNodus • Режим пропажи"
+      content.body = phone.isEmpty ? message : "\(message) (\(phone))"
+      content.sound = .default
+      let req = UNNotificationRequest(identifier: "findnodus_lost_mode", content: content, trigger: nil)
+      center.add(req, withCompletionHandler: nil)
     }
   }
 

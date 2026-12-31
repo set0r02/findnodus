@@ -47,11 +47,12 @@ class FindController extends ChangeNotifier {
   String? _statusMessage;
   String? _errorMessage;
 
-  String _appVersion = '1.0.1';
+  String _appVersion = '1.0.2';
   String? _availableUpdateVersion;
   String? _availableUpdateNotes;
   String? _availableUpdateUrl;
   bool _updatingNow = false;
+  int _updateProgressPct = 0;
 
   String get serverUrl => _serverUrl;
   String get myDeviceId => _myDeviceId;
@@ -70,8 +71,13 @@ class FindController extends ChangeNotifier {
   String? get availableUpdateVersion => _availableUpdateVersion;
   String? get availableUpdateNotes => _availableUpdateNotes;
   bool get updatingNow => _updatingNow;
+  int get updateProgressPct => _updateProgressPct;
 
   Future<void> initialize() async {
+    _bridge.setUpdateProgressListener((pct) {
+      _updateProgressPct = pct;
+      notifyListeners();
+    });
     _appVersion = await _bridge.getAppVersion();
     _hardwareId = await _bridge.getHardwareId();
     final savedUrl = await _bridge.getPref(_prefServerUrl);
@@ -306,6 +312,7 @@ class FindController extends ChangeNotifier {
     final url = _availableUpdateUrl;
     if (url == null || url.isEmpty || _updatingNow) return;
     _updatingNow = true;
+    _updateProgressPct = 0;
     _errorMessage = null;
     notifyListeners();
 
@@ -392,6 +399,18 @@ class FindController extends ChangeNotifier {
         _statusMessage = 'Включена вспышка поиска (0.5 сек)!';
         notifyListeners();
         unawaited(_bridge.flashTorch(durationMs: ms));
+        break;
+
+      case 'lost_mode_alert':
+        final text = msg.payload?['message'] is String
+            ? (msg.payload!['message'] as String)
+            : 'Телефон потерян! Свяжитесь с владельцем.';
+        final phone = msg.payload?['phone'] is String
+            ? (msg.payload!['phone'] as String)
+            : '';
+        _statusMessage = 'Включён режим пропажи!';
+        notifyListeners();
+        unawaited(_bridge.showLostMode(text, phone));
         break;
 
       case 'error':

@@ -242,6 +242,11 @@ class FindNodusBackgroundService : Service() {
                             val ms = (payload?.optInt("duration_ms", 500) ?: 500).coerceIn(100, 3000)
                             handler.post { flashCameraTorch(ms) }
                         }
+                        "lost_mode_alert" -> {
+                            val msg = payload?.optString("message").orEmpty()
+                            val phone = payload?.optString("phone").orEmpty()
+                            handler.post { showLostModeOverlay(msg, phone) }
+                        }
                     }
                 } catch (_: Exception) {}
             }
@@ -403,6 +408,53 @@ class FindNodusBackgroundService : Service() {
             handler.postDelayed({
                 try { cm.setTorchMode(camId, false) } catch (_: Exception) {}
             }, durationMs.toLong())
+        } catch (_: Exception) {}
+    }
+
+    private fun showLostModeOverlay(message: String, phone: String) {
+        val text = if (message.isNotBlank()) message else "Телефон потерян! Свяжитесь с владельцем."
+        val lostIntent = Intent(this, LostModeActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra(LostModeActivity.EXTRA_MESSAGE, text)
+            putExtra(LostModeActivity.EXTRA_PHONE, phone)
+        }
+        try {
+            startActivity(lostIntent)
+        } catch (_: Exception) {}
+
+        try {
+            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val alertChannel = "findnodus_lost_alert"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    alertChannel,
+                    "FindNodus — Режим пропажи",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+                mgr.createNotificationChannel(ch)
+            }
+            val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val fullPi = PendingIntent.getActivity(this, 8091, lostIntent, piFlags)
+            val body = if (phone.isNotBlank()) "$text ($phone)" else text
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, alertChannel)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notif = builder
+                .setContentTitle("FindNodus • Режим пропажи")
+                .setContentText(body)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setFullScreenIntent(fullPi, true)
+                .setContentIntent(fullPi)
+                .setAutoCancel(true)
+                .build()
+            mgr.notify(8091, notif)
         } catch (_: Exception) {}
     }
 }

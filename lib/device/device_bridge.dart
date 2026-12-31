@@ -129,6 +129,24 @@ class DeviceBridge {
     }
   }
 
+  void setUpdateProgressListener(void Function(int pct)? onProgress) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onUpdateProgress' && call.arguments is num) {
+        onProgress?.call((call.arguments as num).toInt().clamp(0, 100));
+      }
+      return null;
+    });
+  }
+
+  Future<void> showLostMode(String message, String phone) async {
+    try {
+      await _channel.invokeMethod<bool>('showLostMode', {
+        'message': message,
+        'phone': phone,
+      });
+    } catch (_) {}
+  }
+
   Future<bool> openUrl(String url) async {
     try {
       final ok = await _channel.invokeMethod<bool>('openUrl', {'url': url});

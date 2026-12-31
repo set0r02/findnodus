@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
+    private var methodChannel: MethodChannel? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +81,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        methodChannel = ch
+        ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getHardwareId" -> result.success(getStableHardwareId())
                 "getPref" -> {
@@ -133,6 +136,17 @@ class MainActivity : FlutterActivity() {
                     } else {
                         downloadAndInstallApk(url, result)
                     }
+                }
+                "showLostMode" -> {
+                    val message = call.argument<String>("message").orEmpty()
+                    val phone = call.argument<String>("phone").orEmpty()
+                    val lostIntent = Intent(this, LostModeActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra(LostModeActivity.EXTRA_MESSAGE, message)
+                        putExtra(LostModeActivity.EXTRA_PHONE, phone)
+                    }
+                    startActivity(lostIntent)
+                    result.success(true)
                 }
                 "openUrl" -> {
                     val url = call.argument<String>("url")
@@ -405,12 +419,34 @@ class MainActivity : FlutterActivity() {
                     mainHandler.post { result.success(false) }
                     return@Thread
                 }
+                val totalBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    conn.contentLengthLong
+                } else {
+                    conn.contentLength.toLong()
+                }
+                var downloaded = 0L
+                var lastPct = -1
+                mainHandler.post { methodChannel?.invokeMethod("onUpdateProgress", 0) }
                 conn.inputStream.use { input ->
                     FileOutputStream(outFile).use { output ->
-                        input.copyTo(output)
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            output.write(buf, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0) {
+                                val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                if (pct != lastPct && (pct == 100 || pct - lastPct >= 2)) {
+                                    lastPct = pct
+                                    mainHandler.post { methodChannel?.invokeMethod("onUpdateProgress", pct) }
+                                }
+                            }
+                        }
                     }
                 }
                 conn.disconnect()
+                mainHandler.post { methodChannel?.invokeMethod("onUpdateProgress", 100) }
 
                 mainHandler.post {
                     try {

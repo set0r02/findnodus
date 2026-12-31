@@ -121,6 +121,25 @@ func (h *Hub) SendFlash(targetID, fromID string, durationMs int) bool {
 	return true
 }
 
+func (h *Hub) SendLostMode(targetID, fromID, message, phone string) bool {
+	norm := devices.NormalizeID(targetID)
+	h.mu.RLock()
+	target := h.clients[norm]
+	h.mu.RUnlock()
+	if target == nil {
+		return false
+	}
+	if message == "" {
+		message = "Телефон потерян! Пожалуйста, свяжитесь с владельцем."
+	}
+	target.sendMsg(protocol.TypeLostModeAlert, protocol.LostModeAlert{
+		FromID:  fromID,
+		Message: message,
+		Phone:   phone,
+	})
+	return true
+}
+
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -224,6 +243,8 @@ func (h *Hub) handleMessage(c *client, env protocol.Envelope) {
 		h.onRingRequest(c, env.Payload)
 	case protocol.TypeFlashRequest:
 		h.onFlashRequest(c, env.Payload)
+	case protocol.TypeLostModeRequest:
+		h.onLostModeRequest(c, env.Payload)
 	}
 }
 
@@ -344,6 +365,17 @@ func (h *Hub) onFlashRequest(c *client, payload json.RawMessage) {
 		return
 	}
 	if !h.SendFlash(req.TargetID, c.deviceID, req.DurationMs) {
+		c.sendError("device_offline", "Телефон сейчас не в сети")
+	}
+}
+
+func (h *Hub) onLostModeRequest(c *client, payload json.RawMessage) {
+	var req protocol.LostModeRequest
+	if err := json.Unmarshal(payload, &req); err != nil {
+		c.sendError("invalid_message", "invalid lost_mode_request payload")
+		return
+	}
+	if !h.SendLostMode(req.TargetID, c.deviceID, req.Message, req.Phone) {
 		c.sendError("device_offline", "Телефон сейчас не в сети")
 	}
 }

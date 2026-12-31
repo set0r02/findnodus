@@ -165,6 +165,27 @@ func (h *Handlers) FlashDevice(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handlers) LostModeDevice(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	id := devices.NormalizeID(r.URL.Query().Get("id"))
+	if len(id) != 9 {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Введите 9-значный ID устройства"})
+		return
+	}
+	var body struct {
+		Message string `json:"message"`
+		Phone   string `json:"phone"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if !h.hub.SendLostMode(id, "findnodus-web", body.Message, body.Phone) {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Телефон сейчас не в сети"})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
+}
+
 func (h *Handlers) RedirectToFind(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
@@ -411,6 +432,18 @@ const findHTML = `<!DOCTYPE html>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         Вспышка 0.5с
       </button>
+      <button class="btn-ghost" onclick="toggleLostPanel()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Режим пропажи
+      </button>
+    </div>
+    <div id="lostPanel" style="display:none;margin-top:12px;padding:14px;border-radius:16px;background:var(--input);border:1px solid var(--border);">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">Показать сообщение и номер телефона поверх экрана (даже если телефон заблокирован):</div>
+      <div class="controls">
+        <input id="lostMsg" value="Телефон потерян! Пожалуйста, свяжитесь с владельцем." style="font-size:14px;letter-spacing:0.2px;text-align:left;"/>
+        <input id="lostPhone" placeholder="+375 29 000-00-00" style="max-width:230px;font-size:15px;letter-spacing:0.6px;"/>
+        <button class="btn-primary" onclick="sendLostMode()">Отправить на экран</button>
+      </div>
     </div>
     <div id="msg"></div>
     <div id="meta" class="chips"></div>
@@ -500,6 +533,25 @@ async function flashDevice() {
   const res = await fetch('/api/find/flash?id=' + encodeURIComponent(id), { method: 'POST' });
   const d = await res.json();
   msg.textContent = res.ok ? 'Вспышка фонарика (0.5 сек) отправлена!' : (d.error || 'Не удалось включить вспышку');
+}
+
+function toggleLostPanel() {
+  const p = document.getElementById('lostPanel');
+  p.style.display = (p.style.display === 'none') ? 'block' : 'none';
+}
+
+async function sendLostMode() {
+  const id = document.getElementById('devId').value.replace(/[\s-]/g, '');
+  const message = document.getElementById('lostMsg').value.trim();
+  const phone = document.getElementById('lostPhone').value.trim();
+  const msg = document.getElementById('msg');
+  const res = await fetch('/api/find/lost?id=' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, phone })
+  });
+  const d = await res.json();
+  msg.textContent = res.ok ? 'Экран «Режим пропажи» отправлен на телефон!' : (d.error || 'Не удалось отправить');
 }
 </script>
 </body>
@@ -597,6 +649,20 @@ async function flashDevice(id) {
   msg.textContent = res.ok ? ('Вспышка (0.5 сек) отправлена на ' + fmtId(id)) : (d.error || 'Не удалось включить вспышку');
 }
 
+async function sendLostPrompt(id) {
+  const message = prompt('Текст сообщения для экрана телефона:', 'Телефон потерян! Пожалуйста, свяжитесь с владельцем.');
+  if (message === null) return;
+  const phone = prompt('Ваш номер телефона для связи (необязательно):', '+375 ') || '';
+  const msg = document.getElementById('msg');
+  const res = await fetch('/api/find/lost?id=' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, phone })
+  });
+  const d = await res.json();
+  msg.textContent = res.ok ? ('Режим пропажи отправлен на ' + fmtId(id)) : (d.error || 'Не удалось отправить');
+}
+
 async function loadDevices(shouldFit) {
   try {
     const res = await fetch('/api/admin/devices');
@@ -666,6 +732,7 @@ async function loadDevices(shouldFit) {
             focusBtn +
             '<button class="btn-rose btn-sm" title="Сигнал 0.5с" onclick="ringDevice(\'' + d.id + '\')">' + ICONS.bell + '</button>' +
             '<button class="btn-amber btn-sm" title="Вспышка 0.5с" onclick="flashDevice(\'' + d.id + '\')">' + ICONS.flash + '</button>' +
+            '<button class="btn-ghost btn-sm" title="Режим пропажи" onclick="sendLostPrompt(\'' + d.id + '\')">🔒</button>' +
           '</div>' +
         '</div>' +
         '<div class="chips" style="margin-top:0;">' + buildStatusChips(flat, '', hist.length) + '</div>' +

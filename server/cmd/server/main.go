@@ -43,6 +43,7 @@ func main() {
 	mux.HandleFunc("/api/find", ui.FindLocation)
 	mux.HandleFunc("/api/find/ring", ui.RingDevice)
 	mux.HandleFunc("/api/find/flash", ui.FlashDevice)
+	mux.HandleFunc("/api/find/lost", ui.LostModeDevice)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

@@ -17,6 +17,8 @@ const (
 	TypeRingPhone        = "ring_phone"
 	TypeFlashRequest     = "flash_request"
 	TypeFlashPhone       = "flash_phone"
+	TypeLostModeRequest  = "lost_mode_request"
+	TypeLostModeAlert    = "lost_mode_alert"
 	TypeError            = "error"
 )
 
@@ -102,6 +104,18 @@ type FlashRequest struct {
 type FlashPhone struct {
 	FromID     string `json:"from_id"`
 	DurationMs int    `json:"duration_ms"`
+}
+
+type LostModeRequest struct {
+	TargetID string `json:"target_id"`
+	Message  string `json:"message"`
+	Phone    string `json:"phone,omitempty"`
+}
+
+type LostModeAlert struct {
+	FromID  string `json:"from_id"`
+	Message string `json:"message"`
+	Phone   string `json:"phone,omitempty"`
 }
 
 type ErrorMessage struct {
