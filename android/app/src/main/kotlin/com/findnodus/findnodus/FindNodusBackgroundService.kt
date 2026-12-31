@@ -43,6 +43,17 @@ class FindNodusBackgroundService : Service() {
         private const val CHANNEL_ID = "findnodus_bg_channel"
         private const val NOTIF_ID = 8090
         private const val DEFAULT_SERVER_URL = "ws://192.168.1.138:8090/ws"
+
+        @Volatile
+        private var instance: FindNodusBackgroundService? = null
+
+        @Volatile
+        private var desiredUiActive: Boolean = false
+
+        fun setUiActive(active: Boolean) {
+            desiredUiActive = active
+            instance?.applyUiState(active)
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -73,36 +84,41 @@ class FindNodusBackgroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         createNotificationChannel()
         startForegroundCompat()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        instance = this
         startForegroundCompat()
         when (intent?.action) {
-            ACTION_UI_ATTACHED -> {
-                uiActive = true
-                stopBackgroundSocket()
-            }
-            ACTION_UI_DETACHED, null -> {
-                uiActive = false
-                if (ws == null) {
-                    connectBackgroundSocket()
-                }
-            }
+            ACTION_UI_ATTACHED -> applyUiState(true)
+            ACTION_UI_DETACHED -> applyUiState(false)
+            null -> applyUiState(desiredUiActive)
         }
         return START_STICKY
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        super.onTaskRemoved(rootIntent)
-        uiActive = false
-        if (ws == null) {
-            connectBackgroundSocket()
+    private fun applyUiState(active: Boolean) {
+        handler.post {
+            uiActive = active
+            if (active) {
+                stopBackgroundSocket()
+            } else if (ws == null) {
+                connectBackgroundSocket()
+            }
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        desiredUiActive = false
+        applyUiState(false)
+    }
+
     override fun onDestroy() {
+        if (instance === this) instance = null
         stopBackgroundSocket()
         super.onDestroy()
     }

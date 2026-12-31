@@ -45,11 +45,17 @@ class MainActivity : FlutterActivity() {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4103)
             }
         }
+        FindNodusBackgroundService.setUiActive(true)
         notifyBackgroundService(FindNodusBackgroundService.ACTION_UI_ATTACHED)
     }
 
+    override fun onResume() {
+        super.onResume()
+        FindNodusBackgroundService.setUiActive(true)
+    }
+
     override fun onDestroy() {
-        notifyBackgroundService(FindNodusBackgroundService.ACTION_UI_DETACHED)
+        FindNodusBackgroundService.setUiActive(false)
         super.onDestroy()
     }
 

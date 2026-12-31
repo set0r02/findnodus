@@ -43,6 +43,7 @@
             android:name=".FindNodusBackgroundService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="location|dataSync"/>
 
         <receiver
