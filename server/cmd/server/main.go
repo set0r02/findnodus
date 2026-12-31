@@ -26,14 +26,15 @@ func main() {
 		log.Fatalf("init store: %v", err)
 	}
 	hub := tracker.NewHub(store)
-	ui := web.NewHandlers(store, hub)
+	ui := web.NewHandlers(store, hub, cfg.AdminUser, cfg.AdminPass)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", ui.IndexUI)
-	mux.HandleFunc("/find", ui.IndexUI)
+	mux.HandleFunc("/", ui.RedirectToFind)
+	mux.HandleFunc("/find", ui.FindUI)
+	mux.HandleFunc("/admin", ui.RequireAdmin(ui.AdminUI))
 	mux.HandleFunc("/ws", hub.ServeWS)
 	mux.HandleFunc("/health", ui.Health)
-	mux.HandleFunc("/api/devices", ui.ListDevices)
+	mux.HandleFunc("/api/admin/devices", ui.RequireAdmin(ui.ListDevices))
 	mux.HandleFunc("/api/find", ui.FindLocation)
 	mux.HandleFunc("/api/find/ring", ui.RingDevice)
 
@@ -51,9 +52,10 @@ func main() {
 	fmt.Println("====================================================")
 	fmt.Println("  FindNodus Server — Поиск устройств (порт " + port + ")")
 	fmt.Println("====================================================")
-	fmt.Printf("  Карта (локально):  http://127.0.0.1:%s\n", port)
+	fmt.Printf("  Поиск (для всех):  http://127.0.0.1:%s/find\n", port)
+	fmt.Printf("  Админ-панель:      http://127.0.0.1:%s/admin  (логин: %s)\n", port, cfg.AdminUser)
 	for _, ip := range localIPv4s() {
-		fmt.Printf("  Карта (в сети):    http://%s:%s\n", ip, port)
+		fmt.Printf("  В сети (/find):    http://%s:%s/find\n", ip, port)
 		fmt.Printf("  Для телефона (WS): ws://%s:%s/ws\n", ip, port)
 	}
 	fmt.Println("====================================================")
