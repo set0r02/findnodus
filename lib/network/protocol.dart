@@ -71,32 +71,36 @@ class DeviceLocationInfo {
   }
 
   static DeviceLocationInfo fromPayload(String fallbackId, Map<String, dynamic> p) {
-    final loc = p['location'] is Map<String, dynamic>
+    final nested = p['location'] is Map<String, dynamic>
         ? p['location'] as Map<String, dynamic>
         : null;
-    final hasLoc = loc != null && loc['lat'] != null && loc['lon'] != null;
+    final src = nested ?? p;
+
+    final rawLat = src['lat'];
+    final rawLng = src['lng'] ?? src['lon'];
+    final hasLoc = rawLat is num && rawLng is num;
+
+    final rawAcc = src['accuracy'] ?? src['accuracy_m'];
+    final rawBat = src['battery'] ?? src['battery_pct'];
+    final rawUpdated = src['updated_at'];
+
     DateTime? updated;
-    final rawUpdated = loc?['updated_at'];
     if (rawUpdated is String && rawUpdated.isNotEmpty) {
       updated = DateTime.tryParse(rawUpdated)?.toLocal();
     }
+
+    final rawId = p['target_id'] ?? p['device_id'];
+    final rawName = p['device_name'] ?? p['name'];
+
     return DeviceLocationInfo(
-      deviceId: (p['device_id'] is String && (p['device_id'] as String).isNotEmpty)
-          ? p['device_id'] as String
-          : fallbackId,
-      name: (p['name'] is String && (p['name'] as String).isNotEmpty)
-          ? p['name'] as String
-          : 'Устройство',
+      deviceId: (rawId is String && rawId.isNotEmpty) ? rawId : fallbackId,
+      name: (rawName is String && rawName.isNotEmpty) ? rawName : 'Устройство',
       online: p['online'] == true,
       hasLocation: hasLoc,
-      lat: hasLoc ? (loc['lat'] as num).toDouble() : null,
-      lon: hasLoc ? (loc['lon'] as num).toDouble() : null,
-      accuracyM: hasLoc && loc['accuracy_m'] is num
-          ? (loc['accuracy_m'] as num).toDouble()
-          : null,
-      batteryPct: hasLoc && loc['battery_pct'] is num
-          ? (loc['battery_pct'] as num).toInt()
-          : null,
+      lat: hasLoc ? rawLat.toDouble() : null,
+      lon: hasLoc ? rawLng.toDouble() : null,
+      accuracyM: hasLoc && rawAcc is num ? rawAcc.toDouble() : null,
+      batteryPct: hasLoc && rawBat is num ? rawBat.toInt() : null,
       updatedAt: updated,
     );
   }

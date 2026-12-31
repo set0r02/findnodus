@@ -44,9 +44,8 @@ class SignalingClient {
     );
 
     final payload = <String, dynamic>{
-      'name': deviceName,
-      'os': osName,
-      'device_type': 'phone',
+      'device_name': deviceName,
+      'platform': osName,
       'hardware_id': hardwareId,
     };
     if (preferredId != null && preferredId.isNotEmpty) {

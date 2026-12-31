@@ -147,11 +147,11 @@ class FindController extends ChangeNotifier {
     if (_connected && _myCoords != null) {
       final payload = <String, dynamic>{
         'lat': _myCoords!.lat,
-        'lon': _myCoords!.lon,
-        'accuracy_m': _myCoords!.accuracyM,
+        'lng': _myCoords!.lon,
+        'accuracy': _myCoords!.accuracyM,
       };
       if (_myBatteryPct != null) {
-        payload['battery_pct'] = _myBatteryPct;
+        payload['battery'] = _myBatteryPct;
       }
       _client.send(ProtocolMessage(
         type: 'location_update',

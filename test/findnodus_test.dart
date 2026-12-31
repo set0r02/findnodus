@@ -36,21 +36,20 @@ void main() {
       expect(parsed.payload?['duration_ms'], 100);
     });
 
-    test('DeviceLocationInfo parses location payload and builds OSM link', () {
+    test('DeviceLocationInfo parses server flat location payload and builds OSM link', () {
       final info = DeviceLocationInfo.fromPayload('999888777', {
-        'device_id': '999888777',
-        'name': 'FindNodus Phone',
+        'target_id': '999888777',
         'online': true,
-        'location': {
-          'lat': 53.902284,
-          'lon': 27.561831,
-          'accuracy_m': 12.4,
-          'battery_pct': 78,
-        },
+        'lat': 53.902284,
+        'lng': 27.561831,
+        'accuracy': 12.4,
+        'battery': 78,
+        'updated_at': '2026-12-31T00:00:00Z',
       });
       expect(info.online, isTrue);
       expect(info.hasLocation, isTrue);
       expect(info.batteryPct, 78);
+      expect(info.accuracyM, closeTo(12.4, 0.01));
       expect(info.openStreetMapUrl, contains('53.902284'));
     });
   });
