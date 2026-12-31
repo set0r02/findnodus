@@ -590,7 +590,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Expanded(
                     child: _PastelOutlineButton(
-                      label: 'Сигнал 0.1с',
+                      label: 'Сигнал 0.5с',
                       icon: Icons.notifications_active_outlined,
                       accent: PastelPalette.rose,
                       onPressed: () => _ctrl.ringDevice(_targetController.text),

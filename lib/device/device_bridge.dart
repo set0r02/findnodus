@@ -100,7 +100,7 @@ class DeviceBridge {
     return null;
   }
 
-  Future<void> playBeep({int durationMs = 100}) async {
+  Future<void> playBeep({int durationMs = 500}) async {
     try {
       await _channel.invokeMethod<bool>('playBeep', {'durationMs': durationMs});
     } catch (_) {}

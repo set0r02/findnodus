@@ -200,7 +200,7 @@ class FindController extends ChangeNotifier {
     ));
   }
 
-  Future<void> ringDevice(String rawTargetId, {int durationMs = 100}) async {
+  Future<void> ringDevice(String rawTargetId, {int durationMs = 500}) async {
     final cleanId = rawTargetId.replaceAll(RegExp(r'\D'), '');
     if (cleanId.length != 9) {
       _errorMessage = 'Введите корректный 9-значный ID устройства';
@@ -222,7 +222,7 @@ class FindController extends ChangeNotifier {
         'duration_ms': durationMs,
       },
     ));
-    _statusMessage = 'Звуковой сигнал (0.1 сек) отправлен на ${formatDeviceId(cleanId)}';
+    _statusMessage = 'Звуковой сигнал (0.5 сек) отправлен на ${formatDeviceId(cleanId)}';
     notifyListeners();
   }
 
@@ -308,7 +308,7 @@ class FindController extends ChangeNotifier {
       case 'ring_phone':
         final ms = (msg.payload?['duration_ms'] is num)
             ? (msg.payload!['duration_ms'] as num).toInt()
-            : 100;
+            : 500;
         _ringingNow = true;
         _statusMessage = 'Получен сигнал поиска!';
         notifyListeners();

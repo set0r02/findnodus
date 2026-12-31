@@ -219,7 +219,7 @@ class FindNodusBackgroundService : Service() {
                             handler.post(telemetryRunnable)
                         }
                         "ring_phone" -> {
-                            val ms = (payload?.optInt("duration_ms", 100) ?: 100).coerceIn(50, 2000)
+                            val ms = (payload?.optInt("duration_ms", 500) ?: 500).coerceIn(50, 2000)
                             handler.post { playAcousticBeep(ms) }
                         }
                         "flash_phone" -> {

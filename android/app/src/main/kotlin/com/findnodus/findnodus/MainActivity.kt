@@ -99,7 +99,7 @@ class MainActivity : FlutterActivity() {
                 "getWifiName" -> result.success(readWifiSsid())
                 "getLocation" -> handleGetLocation(result)
                 "playBeep" -> {
-                    val ms = (call.argument<Int>("durationMs") ?: 100).coerceIn(50, 2000)
+                    val ms = (call.argument<Int>("durationMs") ?: 500).coerceIn(50, 2000)
                     playAcousticBeep(ms)
                     result.success(true)
                 }

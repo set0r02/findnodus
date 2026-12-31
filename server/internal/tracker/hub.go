@@ -87,7 +87,7 @@ func (h *Hub) OnlineCount() int {
 
 func (h *Hub) SendRing(targetID, fromID string, durationMs int) bool {
 	if durationMs <= 0 {
-		durationMs = 100
+		durationMs = 500
 	}
 	norm := devices.NormalizeID(targetID)
 	h.mu.RLock()
