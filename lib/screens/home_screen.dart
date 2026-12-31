@@ -431,73 +431,55 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
         _PastelCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.my_location_rounded, color: PastelPalette.rose, size: 19),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Автопередача GPS и заряда',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: PastelPalette.textPrimary,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (_ctrl.myBatteryPct != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: PastelPalette.surfaceSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.battery_std_rounded,
-                              size: 14, color: PastelPalette.mint),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${_ctrl.myBatteryPct}%',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: PastelPalette.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _ctrl.myCoords != null
-                    ? 'Координаты: ${_ctrl.myCoords!.lat.toStringAsFixed(5)}, ${_ctrl.myCoords!.lon.toStringAsFixed(5)}'
-                    : 'Определение GPS-координат...',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: PastelPalette.textPrimary,
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: PastelPalette.mint.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.my_location_rounded,
+                  color: PastelPalette.mint,
+                  size: 20,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                _ctrl.lastTelemetryAt != null
-                    ? 'Обновлено в ${_formatClock(_ctrl.lastTelemetryAt!)} • автообновление каждые 30 сек'
-                    : 'Отправляется автоматически при запуске',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: PastelPalette.textSecondary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Геолокация отправляется автоматически',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: PastelPalette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _ctrl.lastTelemetryAt != null
+                          ? 'Синхронизировано в ${_formatClock(_ctrl.lastTelemetryAt!)}'
+                          : 'Подготовка передачи координат...',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: PastelPalette.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              _PastelOutlineButton(
-                label: 'Обновить GPS сейчас',
-                icon: Icons.refresh_rounded,
+              IconButton(
                 onPressed: _ctrl.reportTelemetryNow,
+                tooltip: 'Обновить сейчас',
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: PastelPalette.lavender,
+                  size: 20,
+                ),
               ),
             ],
           ),
