@@ -58,3 +58,5 @@ data/
 Connect-VPS.*
 *.key
 id_ed25519*
+
+releases/
