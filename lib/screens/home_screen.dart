@@ -578,24 +578,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              _PastelGradientButton(
+                label: _ctrl.searching ? 'Поиск...' : 'Найти на карте',
+                icon: Icons.search_rounded,
+                onPressed: _ctrl.searching
+                    ? null
+                    : () => _ctrl.locateDevice(_targetController.text),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(
-                    child: _PastelGradientButton(
-                      label: _ctrl.searching ? 'Поиск...' : 'Найти',
-                      icon: Icons.search_rounded,
-                      onPressed: _ctrl.searching
-                          ? null
-                          : () => _ctrl.locateDevice(_targetController.text),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: _PastelOutlineButton(
                       label: 'Сигнал 0.1с',
                       icon: Icons.notifications_active_outlined,
                       accent: PastelPalette.rose,
                       onPressed: () => _ctrl.ringDevice(_targetController.text),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _PastelOutlineButton(
+                      label: 'Вспышка 0.5с',
+                      icon: Icons.flashlight_on_rounded,
+                      accent: const Color(0xFFF7D08A),
+                      onPressed: () => _ctrl.flashDevice(_targetController.text),
                     ),
                   ),
                 ],
@@ -657,10 +664,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     children: [
                       _MetricPill(
-                        icon: Icons.battery_charging_full_rounded,
-                        label: 'Заряд',
+                        icon: found.isCharging
+                            ? Icons.bolt_rounded
+                            : Icons.battery_std_rounded,
+                        label: found.isCharging ? 'Заряжается' : 'Заряд',
                         value: found.batteryPct != null ? '${found.batteryPct}%' : '—',
-                        color: PastelPalette.mint,
+                        color: found.isCharging
+                            ? const Color(0xFFF7D08A)
+                            : PastelPalette.mint,
                       ),
                       const SizedBox(width: 10),
                       _MetricPill(
@@ -670,6 +681,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? '±${found.accuracyM!.round()} м'
                             : '—',
                         color: PastelPalette.lavender,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _MetricPill(
+                        icon: Icons.wifi_rounded,
+                        label: 'Wi-Fi',
+                        value: found.wifiSsid ?? 'Мобильная сеть',
+                        color: PastelPalette.lavender,
+                      ),
+                      const SizedBox(width: 10),
+                      _MetricPill(
+                        icon: Icons.speed_rounded,
+                        label: 'Движение',
+                        value: found.speedKmh >= 1.5
+                            ? '${found.speedKmh.toStringAsFixed(1)} км/ч'
+                            : 'На месте',
+                        color: found.speedKmh >= 1.5
+                            ? PastelPalette.rose
+                            : PastelPalette.mint,
                       ),
                     ],
                   ),
@@ -887,25 +920,29 @@ class _MetricPill extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: PastelPalette.textSecondary,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: PastelPalette.textSecondary,
+                    ),
                   ),
-                ),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: PastelPalette.textPrimary,
+                  Text(
+                    value,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: PastelPalette.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

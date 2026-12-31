@@ -135,10 +135,11 @@ class FindController extends ChangeNotifier {
   }
 
   Future<void> reportTelemetryNow() async {
-    final battery = await _bridge.getBatteryLevel();
-    if (battery >= 0) {
-      _myBatteryPct = battery;
+    final bat = await _bridge.getBatteryInfo();
+    if (bat.level >= 0) {
+      _myBatteryPct = bat.level;
     }
+    final wifi = await _bridge.getWifiName();
     final coords = await _bridge.getLocation();
     if (coords != null) {
       _myCoords = coords;
@@ -149,9 +150,17 @@ class FindController extends ChangeNotifier {
         'lat': _myCoords!.lat,
         'lng': _myCoords!.lon,
         'accuracy': _myCoords!.accuracyM,
+        'is_charging': bat.isCharging,
+        'speed_kmh': _myCoords!.speedKmh,
       };
       if (_myBatteryPct != null) {
         payload['battery'] = _myBatteryPct;
+        if (_myBatteryPct! > 0 && _myBatteryPct! <= 5 && !bat.isCharging) {
+          payload['last_gasp'] = true;
+        }
+      }
+      if (wifi != null && wifi.isNotEmpty) {
+        payload['wifi_ssid'] = wifi;
       }
       _client.send(ProtocolMessage(
         type: 'location_update',
@@ -214,6 +223,32 @@ class FindController extends ChangeNotifier {
       },
     ));
     _statusMessage = 'Звуковой сигнал (0.1 сек) отправлен на ${formatDeviceId(cleanId)}';
+    notifyListeners();
+  }
+
+  Future<void> flashDevice(String rawTargetId, {int durationMs = 500}) async {
+    final cleanId = rawTargetId.replaceAll(RegExp(r'\D'), '');
+    if (cleanId.length != 9) {
+      _errorMessage = 'Введите корректный 9-значный ID устройства';
+      notifyListeners();
+      return;
+    }
+    if (!_connected) {
+      _errorMessage = 'Нет подключения к серверу';
+      notifyListeners();
+      return;
+    }
+    _errorMessage = null;
+    _client.send(ProtocolMessage(
+      type: 'flash_request',
+      from: _myDeviceId,
+      to: cleanId,
+      payload: {
+        'target_id': cleanId,
+        'duration_ms': durationMs,
+      },
+    ));
+    _statusMessage = 'Вспышка фонарика (0.5 сек) отправлена на ${formatDeviceId(cleanId)}';
     notifyListeners();
   }
 
@@ -282,6 +317,15 @@ class FindController extends ChangeNotifier {
           _ringingNow = false;
           notifyListeners();
         });
+        break;
+
+      case 'flash_phone':
+        final ms = (msg.payload?['duration_ms'] is num)
+            ? (msg.payload!['duration_ms'] as num).toInt()
+            : 500;
+        _statusMessage = 'Включена вспышка поиска (0.5 сек)!';
+        notifyListeners();
+        unawaited(_bridge.flashTorch(durationMs: ms));
         break;
 
       case 'error':

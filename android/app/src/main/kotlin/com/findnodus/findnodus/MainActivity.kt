@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -62,12 +65,18 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
                 }
-                "getBatteryLevel" -> result.success(readBatteryPercent())
+                "getBatteryLevel" -> result.success(readBatteryInfo()["level"] as Int)
+                "getBatteryInfo" -> result.success(readBatteryInfo())
+                "getWifiName" -> result.success(readWifiSsid())
                 "getLocation" -> handleGetLocation(result)
                 "playBeep" -> {
                     val ms = (call.argument<Int>("durationMs") ?: 100).coerceIn(50, 2000)
                     playAcousticBeep(ms)
                     result.success(true)
+                }
+                "flashTorch" -> {
+                    val ms = (call.argument<Int>("durationMs") ?: 500).coerceIn(100, 3000)
+                    result.success(flashCameraTorch(ms))
                 }
                 "openUrl" -> {
                     val url = call.argument<String>("url")
@@ -108,21 +117,75 @@ class MainActivity : FlutterActivity() {
         return digest.joinToString("") { "%02x".format(it) }
     }
 
-    private fun readBatteryPercent(): Int {
-        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        if (bm != null) {
-            val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            if (pct in 1..100) return pct
-        }
+    private fun readBatteryInfo(): Map<String, Any> {
+        var level = -1
+        var isCharging = false
+
         val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         if (intent != null) {
-            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (level >= 0 && scale > 0) {
-                return ((level * 100f) / scale.toFloat()).toInt().coerceIn(0, 100)
+            if (rawLevel >= 0 && scale > 0) {
+                level = ((rawLevel * 100f) / scale.toFloat()).toInt().coerceIn(0, 100)
+            }
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+        }
+
+        if (level < 0) {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            if (bm != null) {
+                val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                if (pct in 1..100) level = pct
             }
         }
-        return -1
+
+        return mapOf(
+            "level" to level,
+            "isCharging" to isCharging
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readWifiSsid(): String? {
+        return try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+            val info = wm.connectionInfo ?: return null
+            val raw = info.ssid?.trim() ?: return null
+            val cleaned = raw.removePrefix("\"").removeSuffix("\"")
+            if (cleaned.isBlank() || cleaned.equals("<unknown ssid>", ignoreCase = true)) {
+                null
+            } else {
+                cleaned
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun flashCameraTorch(durationMs: Int): Boolean {
+        return try {
+            val cm = getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
+            val camId = cm.cameraIdList.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val facing = chars.get(CameraCharacteristics.LENS_FACING)
+                hasFlash && facing == CameraCharacteristics.LENS_FACING_BACK
+            } ?: cm.cameraIdList.firstOrNull { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return false
+
+            cm.setTorchMode(camId, true)
+            mainHandler.postDelayed({
+                try {
+                    cm.setTorchMode(camId, false)
+                } catch (_: Exception) {}
+            }, durationMs.toLong())
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -187,7 +250,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        if (best != null && (System.currentTimeMillis() - best.time) < 5 * 60_000) {
+        if (best != null && (System.currentTimeMillis() - best.time) < 2 * 60_000) {
             result.success(locationToMap(best))
             return
         }
@@ -246,10 +309,12 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun locationToMap(loc: Location): Map<String, Any> {
+        val speedKmh = if (loc.hasSpeed() && loc.speed >= 0f) (loc.speed * 3.6).toDouble() else 0.0
         return mapOf(
             "lat" to loc.latitude,
             "lon" to loc.longitude,
-            "accuracy" to loc.accuracy.toDouble()
+            "accuracy" to loc.accuracy.toDouble(),
+            "speedKmh" to speedKmh
         )
     }
 

@@ -50,6 +50,10 @@ class DeviceLocationInfo {
     this.lon,
     this.accuracyM,
     this.batteryPct,
+    this.isCharging = false,
+    this.wifiSsid,
+    this.speedKmh = 0,
+    this.lastGasp = false,
     this.updatedAt,
   });
 
@@ -61,6 +65,10 @@ class DeviceLocationInfo {
   final double? lon;
   final double? accuracyM;
   final int? batteryPct;
+  final bool isCharging;
+  final String? wifiSsid;
+  final double speedKmh;
+  final bool lastGasp;
   final DateTime? updatedAt;
 
   String get openStreetMapUrl {
@@ -82,6 +90,8 @@ class DeviceLocationInfo {
 
     final rawAcc = src['accuracy'] ?? src['accuracy_m'];
     final rawBat = src['battery'] ?? src['battery_pct'];
+    final rawSpeed = src['speed_kmh'];
+    final rawWifi = src['wifi_ssid'];
     final rawUpdated = src['updated_at'];
 
     DateTime? updated;
@@ -101,6 +111,10 @@ class DeviceLocationInfo {
       lon: hasLoc ? rawLng.toDouble() : null,
       accuracyM: hasLoc && rawAcc is num ? rawAcc.toDouble() : null,
       batteryPct: hasLoc && rawBat is num ? rawBat.toInt() : null,
+      isCharging: src['is_charging'] == true,
+      wifiSsid: rawWifi is String && rawWifi.trim().isNotEmpty ? rawWifi.trim() : null,
+      speedKmh: rawSpeed is num ? rawSpeed.toDouble() : 0.0,
+      lastGasp: src['last_gasp'] == true,
       updatedAt: updated,
     );
   }

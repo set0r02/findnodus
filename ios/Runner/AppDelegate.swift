@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import CommonCrypto
 import CoreLocation
@@ -52,19 +53,21 @@ import UIKit
         }
         result(true)
       case "getBatteryLevel":
-        UIDevice.current.isBatteryMonitoringEnabled = true
-        let level = UIDevice.current.batteryLevel
-        if level >= 0 {
-          result(Int(round(level * 100)))
-        } else {
-          result(-1)
-        }
+        result(self.readBatteryInfo()["level"])
+      case "getBatteryInfo":
+        result(self.readBatteryInfo())
+      case "getWifiName":
+        result(nil)
       case "getLocation":
         self.handleGetLocation(result: result)
       case "playBeep":
         AudioServicesPlaySystemSound(1005)
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
         result(true)
+      case "flashTorch":
+        let args = call.arguments as? [String: Any]
+        let ms = (args?["durationMs"] as? Int) ?? 500
+        result(self.flashCameraTorch(durationMs: ms))
       case "openUrl":
         let args = call.arguments as? [String: Any]
         if let urlStr = args?["url"] as? String, let url = URL(string: urlStr) {
@@ -79,6 +82,37 @@ import UIKit
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private func readBatteryInfo() -> [String: Any] {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    let level = UIDevice.current.batteryLevel
+    let pct = level >= 0 ? Int(round(level * 100)) : -1
+    let state = UIDevice.current.batteryState
+    let isCharging = (state == .charging || state == .full)
+    return ["level": pct, "isCharging": isCharging]
+  }
+
+  private func flashCameraTorch(durationMs: Int) -> Bool {
+    guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else {
+      return false
+    }
+    do {
+      try device.lockForConfiguration()
+      try device.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel)
+      device.unlockForConfiguration()
+      let secs = Double(max(100, min(durationMs, 3000))) / 1000.0
+      DispatchQueue.main.asyncAfter(deadline: .now() + secs) {
+        do {
+          try device.lockForConfiguration()
+          device.torchMode = .off
+          device.unlockForConfiguration()
+        } catch {}
+      }
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -105,6 +139,16 @@ import UIKit
     return hash.map { String(format: "%02x", $0) }.joined()
   }
 
+  private func locationToMap(_ loc: CLLocation) -> [String: Any] {
+    let speedKmh = loc.speed >= 0 ? (loc.speed * 3.6) : 0.0
+    return [
+      "lat": loc.coordinate.latitude,
+      "lon": loc.coordinate.longitude,
+      "accuracy": max(0, loc.horizontalAccuracy),
+      "speedKmh": speedKmh,
+    ]
+  }
+
   private func handleGetLocation(result: @escaping FlutterResult) {
     DispatchQueue.main.async {
       if self.locationManager == nil {
@@ -129,12 +173,8 @@ import UIKit
         return
       }
 
-      if let last = mgr.location, abs(last.timestamp.timeIntervalSinceNow) < 300 {
-        result([
-          "lat": last.coordinate.latitude,
-          "lon": last.coordinate.longitude,
-          "accuracy": max(0, last.horizontalAccuracy),
-        ])
+      if let last = mgr.location, abs(last.timestamp.timeIntervalSinceNow) < 120 {
+        result(self.locationToMap(last))
         return
       }
 
@@ -149,11 +189,7 @@ import UIKit
         guard let self = self, let pending = self.pendingLocationResult else { return }
         self.pendingLocationResult = nil
         if let loc = self.locationManager?.location {
-          pending([
-            "lat": loc.coordinate.latitude,
-            "lon": loc.coordinate.longitude,
-            "accuracy": max(0, loc.horizontalAccuracy),
-          ])
+          pending(self.locationToMap(loc))
         } else {
           pending(nil)
         }
@@ -182,11 +218,7 @@ import UIKit
     guard let pending = pendingLocationResult else { return }
     pendingLocationResult = nil
     if let loc = locations.last {
-      pending([
-        "lat": loc.coordinate.latitude,
-        "lon": loc.coordinate.longitude,
-        "accuracy": max(0, loc.horizontalAccuracy),
-      ])
+      pending(locationToMap(loc))
     } else {
       pending(nil)
     }

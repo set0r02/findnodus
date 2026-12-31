@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -13,27 +14,42 @@ import (
 	"time"
 )
 
+const historyWindow = 6 * time.Hour
+const maxHistoryPoints = 360
+
 var (
 	ErrNotFound   = errors.New("device not found")
 	ErrNoLocation = errors.New("no location recorded for device")
 )
 
 type Location struct {
+	Lat        float64   `json:"lat"`
+	Lng        float64   `json:"lng"`
+	Accuracy   float64   `json:"accuracy,omitempty"`
+	Battery    int       `json:"battery,omitempty"`
+	IsCharging bool      `json:"is_charging,omitempty"`
+	WifiSSID   string    `json:"wifi_ssid,omitempty"`
+	SpeedKmh   float64   `json:"speed_kmh,omitempty"`
+	LastGasp   bool      `json:"last_gasp,omitempty"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type RoutePoint struct {
 	Lat       float64   `json:"lat"`
 	Lng       float64   `json:"lng"`
-	Accuracy  float64   `json:"accuracy,omitempty"`
-	Battery   int       `json:"battery,omitempty"`
+	SpeedKmh  float64   `json:"speed_kmh,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type Device struct {
-	ID           string    `json:"id"`
-	HardwareID   string    `json:"hardware_id,omitempty"`
-	Name         string    `json:"name"`
-	Platform     string    `json:"platform"`
-	LastLocation *Location `json:"last_location,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
-	LastSeenAt   time.Time `json:"last_seen_at"`
+	ID           string       `json:"id"`
+	HardwareID   string       `json:"hardware_id,omitempty"`
+	Name         string       `json:"name"`
+	Platform     string       `json:"platform"`
+	LastLocation *Location    `json:"last_location,omitempty"`
+	History      []RoutePoint `json:"history,omitempty"`
+	CreatedAt    time.Time    `json:"created_at"`
+	LastSeenAt   time.Time    `json:"last_seen_at"`
 }
 
 type Store struct {
@@ -76,7 +92,6 @@ func (s *Store) Register(preferredID, hardwareID, name, platform string) (*Devic
 		platform = "mobile"
 	}
 
-	// 1. Hardware-bound permanent ID always wins.
 	if hw != "" {
 		for _, d := range s.devices {
 			if d.HardwareID == hw {
@@ -84,13 +99,11 @@ func (s *Store) Register(preferredID, hardwareID, name, platform string) (*Devic
 				d.Platform = platform
 				d.LastSeenAt = now
 				_ = s.saveLocked()
-				cp := *d
-				return &cp, nil
+				return cloneDevice(d, now), nil
 			}
 		}
 	}
 
-	// 2. Existing preferred 9-digit ID (when no conflicting hardware binding).
 	norm := NormalizeID(preferredID)
 	if len(norm) == 9 {
 		if existing, ok := s.devices[norm]; ok {
@@ -102,13 +115,11 @@ func (s *Store) Register(preferredID, hardwareID, name, platform string) (*Devic
 				existing.Platform = platform
 				existing.LastSeenAt = now
 				_ = s.saveLocked()
-				cp := *existing
-				return &cp, nil
+				return cloneDevice(existing, now), nil
 			}
 		}
 	}
 
-	// 3. Allocate a new unique 9-digit ID.
 	id, err := s.generateUniqueIDLocked()
 	if err != nil {
 		return nil, err
@@ -123,11 +134,10 @@ func (s *Store) Register(preferredID, hardwareID, name, platform string) (*Devic
 	}
 	s.devices[id] = dev
 	_ = s.saveLocked()
-	cp := *dev
-	return &cp, nil
+	return cloneDevice(dev, now), nil
 }
 
-func (s *Store) UpdateLocation(id string, lat, lng, accuracy float64, battery int) error {
+func (s *Store) UpdateLocation(id string, loc Location) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -136,14 +146,45 @@ func (s *Store) UpdateLocation(id string, lat, lng, accuracy float64, battery in
 		return ErrNotFound
 	}
 	now := time.Now().UTC()
-	dev.LastLocation = &Location{
-		Lat:       lat,
-		Lng:       lng,
-		Accuracy:  accuracy,
-		Battery:   battery,
-		UpdatedAt: now,
+	if loc.UpdatedAt.IsZero() {
+		loc.UpdatedAt = now
 	}
+	if loc.Battery > 0 && loc.Battery <= 5 {
+		loc.LastGasp = true
+	}
+	dev.LastLocation = &loc
 	dev.LastSeenAt = now
+
+	// Prune route points older than 6 hours.
+	cutoff := now.Add(-historyWindow)
+	pruned := dev.History[:0]
+	for _, pt := range dev.History {
+		if !pt.UpdatedAt.Before(cutoff) {
+			pruned = append(pruned, pt)
+		}
+	}
+	dev.History = pruned
+
+	// Append new route point if moved >= 5m or >= 5 minutes elapsed or list is empty.
+	shouldAppend := len(dev.History) == 0
+	if !shouldAppend {
+		last := dev.History[len(dev.History)-1]
+		if haversineMeters(last.Lat, last.Lng, loc.Lat, loc.Lng) >= 5.0 || loc.UpdatedAt.Sub(last.UpdatedAt) >= 5*time.Minute {
+			shouldAppend = true
+		}
+	}
+	if shouldAppend {
+		dev.History = append(dev.History, RoutePoint{
+			Lat:       loc.Lat,
+			Lng:       loc.Lng,
+			SpeedKmh:  loc.SpeedKmh,
+			UpdatedAt: loc.UpdatedAt,
+		})
+		if len(dev.History) > maxHistoryPoints {
+			dev.History = dev.History[len(dev.History)-maxHistoryPoints:]
+		}
+	}
+
 	return s.saveLocked()
 }
 
@@ -155,28 +196,48 @@ func (s *Store) Get(id string) (*Device, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	cp := *dev
-	if dev.LastLocation != nil {
-		loc := *dev.LastLocation
-		cp.LastLocation = &loc
-	}
-	return &cp, nil
+	return cloneDevice(dev, time.Now().UTC()), nil
 }
 
 func (s *Store) List() []Device {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	now := time.Now().UTC()
 	out := make([]Device, 0, len(s.devices))
 	for _, dev := range s.devices {
-		cp := *dev
-		if dev.LastLocation != nil {
-			loc := *dev.LastLocation
-			cp.LastLocation = &loc
-		}
-		out = append(out, cp)
+		out = append(out, *cloneDevice(dev, now))
 	}
 	return out
+}
+
+func cloneDevice(dev *Device, now time.Time) *Device {
+	cp := *dev
+	if dev.LastLocation != nil {
+		loc := *dev.LastLocation
+		cp.LastLocation = &loc
+	}
+	if len(dev.History) > 0 {
+		cutoff := now.Add(-historyWindow)
+		hist := make([]RoutePoint, 0, len(dev.History))
+		for _, pt := range dev.History {
+			if !pt.UpdatedAt.Before(cutoff) {
+				hist = append(hist, pt)
+			}
+		}
+		cp.History = hist
+	}
+	return &cp
+}
+
+func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
+	const r = 6371000.0
+	dLat := (lat2 - lat1) * math.Pi / 180.0
+	dLon := (lon2 - lon1) * math.Pi / 180.0
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*math.Pi/180.0)*math.Cos(lat2*math.Pi/180.0)*
+			math.Sin(dLon/2)*math.Sin(dLon/2)
+	return r * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
 func (s *Store) generateUniqueIDLocked() (string, error) {

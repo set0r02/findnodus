@@ -7,11 +7,23 @@ class LocalCoords {
     required this.lat,
     required this.lon,
     required this.accuracyM,
+    this.speedKmh = 0.0,
   });
 
   final double lat;
   final double lon;
   final double accuracyM;
+  final double speedKmh;
+}
+
+class BatteryInfo {
+  const BatteryInfo({
+    required this.level,
+    required this.isCharging,
+  });
+
+  final int level;
+  final bool isCharging;
 }
 
 class DeviceBridge {
@@ -39,12 +51,33 @@ class DeviceBridge {
     } catch (_) {}
   }
 
-  Future<int> getBatteryLevel() async {
+  Future<BatteryInfo> getBatteryInfo() async {
+    try {
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>('getBatteryInfo');
+      if (raw != null) {
+        final lvl = raw['level'];
+        final chg = raw['isCharging'];
+        return BatteryInfo(
+          level: lvl is num ? lvl.toInt() : -1,
+          isCharging: chg == true,
+        );
+      }
+    } catch (_) {}
     try {
       final pct = await _channel.invokeMethod<int>('getBatteryLevel');
-      if (pct != null && pct >= 0 && pct <= 100) return pct;
+      if (pct != null && pct >= 0 && pct <= 100) {
+        return BatteryInfo(level: pct, isCharging: false);
+      }
     } catch (_) {}
-    return -1;
+    return const BatteryInfo(level: -1, isCharging: false);
+  }
+
+  Future<String?> getWifiName() async {
+    try {
+      final ssid = await _channel.invokeMethod<String>('getWifiName');
+      if (ssid != null && ssid.trim().isNotEmpty) return ssid.trim();
+    } catch (_) {}
+    return null;
   }
 
   Future<LocalCoords?> getLocation() async {
@@ -54,11 +87,13 @@ class DeviceBridge {
       final lat = raw['lat'];
       final lon = raw['lon'];
       final acc = raw['accuracy'];
+      final spd = raw['speedKmh'];
       if (lat is num && lon is num) {
         return LocalCoords(
           lat: lat.toDouble(),
           lon: lon.toDouble(),
           accuracyM: acc is num ? acc.toDouble() : 0,
+          speedKmh: spd is num ? spd.toDouble() : 0,
         );
       }
     } catch (_) {}
@@ -68,6 +103,12 @@ class DeviceBridge {
   Future<void> playBeep({int durationMs = 100}) async {
     try {
       await _channel.invokeMethod<bool>('playBeep', {'durationMs': durationMs});
+    } catch (_) {}
+  }
+
+  Future<void> flashTorch({int durationMs = 500}) async {
+    try {
+      await _channel.invokeMethod<bool>('flashTorch', {'durationMs': durationMs});
     } catch (_) {}
   }
 

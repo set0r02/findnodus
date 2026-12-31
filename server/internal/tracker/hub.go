@@ -103,6 +103,24 @@ func (h *Hub) SendRing(targetID, fromID string, durationMs int) bool {
 	return true
 }
 
+func (h *Hub) SendFlash(targetID, fromID string, durationMs int) bool {
+	if durationMs <= 0 {
+		durationMs = 500
+	}
+	norm := devices.NormalizeID(targetID)
+	h.mu.RLock()
+	target := h.clients[norm]
+	h.mu.RUnlock()
+	if target == nil {
+		return false
+	}
+	target.sendMsg(protocol.TypeFlashPhone, protocol.FlashPhone{
+		FromID:     fromID,
+		DurationMs: durationMs,
+	})
+	return true
+}
+
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -204,6 +222,8 @@ func (h *Hub) handleMessage(c *client, env protocol.Envelope) {
 		h.onLocationRequest(c, env.Payload)
 	case protocol.TypeRingRequest:
 		h.onRingRequest(c, env.Payload)
+	case protocol.TypeFlashRequest:
+		h.onFlashRequest(c, env.Payload)
 	}
 }
 
@@ -260,7 +280,17 @@ func (h *Hub) onLocationUpdate(c *client, payload json.RawMessage) {
 	if bat == 0 && upd.BatteryPct != 0 {
 		bat = upd.BatteryPct
 	}
-	if err := h.store.UpdateLocation(c.deviceID, upd.Lat, lng, acc, bat); err != nil {
+	loc := devices.Location{
+		Lat:        upd.Lat,
+		Lng:        lng,
+		Accuracy:   acc,
+		Battery:    bat,
+		IsCharging: upd.IsCharging,
+		WifiSSID:   upd.WifiSSID,
+		SpeedKmh:   upd.SpeedKmh,
+		LastGasp:   upd.LastGasp,
+	}
+	if err := h.store.UpdateLocation(c.deviceID, loc); err != nil {
 		c.sendError("location_error", err.Error())
 	}
 }
@@ -288,6 +318,10 @@ func (h *Hub) onLocationRequest(c *client, payload json.RawMessage) {
 		Lng:        dev.LastLocation.Lng,
 		Accuracy:   dev.LastLocation.Accuracy,
 		Battery:    dev.LastLocation.Battery,
+		IsCharging: dev.LastLocation.IsCharging,
+		WifiSSID:   dev.LastLocation.WifiSSID,
+		SpeedKmh:   dev.LastLocation.SpeedKmh,
+		LastGasp:   dev.LastLocation.LastGasp,
 		UpdatedAt:  dev.LastLocation.UpdatedAt,
 	})
 }
@@ -299,6 +333,17 @@ func (h *Hub) onRingRequest(c *client, payload json.RawMessage) {
 		return
 	}
 	if !h.SendRing(req.TargetID, c.deviceID, req.DurationMs) {
+		c.sendError("device_offline", "Телефон сейчас не в сети")
+	}
+}
+
+func (h *Hub) onFlashRequest(c *client, payload json.RawMessage) {
+	var req protocol.FlashRequest
+	if err := json.Unmarshal(payload, &req); err != nil {
+		c.sendError("invalid_message", "invalid flash_request payload")
+		return
+	}
+	if !h.SendFlash(req.TargetID, c.deviceID, req.DurationMs) {
 		c.sendError("device_offline", "Телефон сейчас не в сети")
 	}
 }

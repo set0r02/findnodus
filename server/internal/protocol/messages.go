@@ -15,6 +15,8 @@ const (
 	TypeLocationResponse = "location_response"
 	TypeRingRequest      = "ring_request"
 	TypeRingPhone        = "ring_phone"
+	TypeFlashRequest     = "flash_request"
+	TypeFlashPhone       = "flash_phone"
 	TypeError            = "error"
 )
 
@@ -57,6 +59,10 @@ type LocationUpdate struct {
 	AccuracyM  float64 `json:"accuracy_m,omitempty"`
 	Battery    int     `json:"battery,omitempty"`
 	BatteryPct int     `json:"battery_pct,omitempty"`
+	IsCharging bool    `json:"is_charging,omitempty"`
+	WifiSSID   string  `json:"wifi_ssid,omitempty"`
+	SpeedKmh   float64 `json:"speed_kmh,omitempty"`
+	LastGasp   bool    `json:"last_gasp,omitempty"`
 }
 
 type LocationRequest struct {
@@ -71,6 +77,10 @@ type LocationResponse struct {
 	Lng        float64   `json:"lng"`
 	Accuracy   float64   `json:"accuracy,omitempty"`
 	Battery    int       `json:"battery,omitempty"`
+	IsCharging bool      `json:"is_charging,omitempty"`
+	WifiSSID   string    `json:"wifi_ssid,omitempty"`
+	SpeedKmh   float64   `json:"speed_kmh,omitempty"`
+	LastGasp   bool      `json:"last_gasp,omitempty"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
@@ -80,6 +90,16 @@ type RingRequest struct {
 }
 
 type RingPhone struct {
+	FromID     string `json:"from_id"`
+	DurationMs int    `json:"duration_ms"`
+}
+
+type FlashRequest struct {
+	TargetID   string `json:"target_id"`
+	DurationMs int    `json:"duration_ms,omitempty"`
+}
+
+type FlashPhone struct {
 	FromID     string `json:"from_id"`
 	DurationMs int    `json:"duration_ms"`
 }

@@ -37,6 +37,7 @@ func main() {
 	mux.HandleFunc("/api/admin/devices", ui.RequireAdmin(ui.ListDevices))
 	mux.HandleFunc("/api/find", ui.FindLocation)
 	mux.HandleFunc("/api/find/ring", ui.RingDevice)
+	mux.HandleFunc("/api/find/flash", ui.FlashDevice)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
