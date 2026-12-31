@@ -540,6 +540,20 @@ const adminHTML = `<!DOCTYPE html>
     <div style="font-size:15px;font-weight:700;">Подключённые устройства</div>
     <div id="devList" class="dev-grid"></div>
   </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <div style="font-size:15px;font-weight:700;">Обновления приложения (Android APK)</div>
+      <span id="curVerBadge" class="chip wifi">Версия на сервере: не загружена</span>
+    </div>
+    <div class="controls">
+      <input id="apkVer" placeholder="Версия, например 1.0.2" style="max-width:220px;font-size:15px;letter-spacing:0.6px;"/>
+      <input id="apkNotes" placeholder="Что нового (необязательно)" style="font-size:14px;letter-spacing:0.2px;text-align:left;"/>
+      <input id="apkFile" type="file" accept=".apk" style="max-width:260px;font-size:13px;letter-spacing:0;padding:11px;"/>
+      <button class="btn-primary" onclick="uploadApk()">Опубликовать</button>
+    </div>
+    <div id="apkMsg" style="margin-top:10px;font-size:13px;color:var(--mint);min-height:18px;"></div>
+  </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -674,6 +688,54 @@ async function loadDevices(shouldFit) {
   } catch (_) {}
 }
 
+async function loadCurrentRelease() {
+  try {
+    const res = await fetch('/api/version');
+    const d = await res.json();
+    const badge = document.getElementById('curVerBadge');
+    if (d && d.has_apk && d.version) {
+      const mb = d.file_size ? (' • ' + (d.file_size / (1024*1024)).toFixed(1) + ' МБ') : '';
+      badge.textContent = 'На сервере: v' + d.version + mb;
+    } else {
+      badge.textContent = 'APK на сервере не загружен';
+    }
+  } catch (_) {}
+}
+
+async function uploadApk() {
+  const ver = document.getElementById('apkVer').value.trim();
+  const notes = document.getElementById('apkNotes').value.trim();
+  const fileInput = document.getElementById('apkFile');
+  const msg = document.getElementById('apkMsg');
+  if (!ver) { msg.style.color = 'var(--rose)'; msg.textContent = 'Введите номер версии (например, 1.0.2)'; return; }
+  if (!fileInput.files || !fileInput.files.length) { msg.style.color = 'var(--rose)'; msg.textContent = 'Выберите .apk файл'; return; }
+
+  msg.style.color = 'var(--lavender)';
+  msg.textContent = 'Загрузка APK на сервер...';
+  const fd = new FormData();
+  fd.append('version', ver);
+  fd.append('notes', notes);
+  fd.append('apk', fileInput.files[0]);
+
+  try {
+    const res = await fetch('/api/admin/upload-apk', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!res.ok) {
+      msg.style.color = 'var(--rose)';
+      msg.textContent = d.error || 'Ошибка загрузки';
+      return;
+    }
+    msg.style.color = 'var(--mint)';
+    msg.textContent = 'Опубликовано обновление v' + d.version + '! Телефоны увидят кнопку «Обновить».';
+    fileInput.value = '';
+    loadCurrentRelease();
+  } catch (_) {
+    msg.style.color = 'var(--rose)';
+    msg.textContent = 'Ошибка сети при загрузке APK';
+  }
+}
+
+loadCurrentRelease();
 loadDevices(true);
 setInterval(() => loadDevices(false), 6000);
 </script>

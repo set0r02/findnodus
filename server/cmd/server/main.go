@@ -15,6 +15,7 @@ import (
 	"findnodus/server/internal/config"
 	"findnodus/server/internal/devices"
 	"findnodus/server/internal/tracker"
+	"findnodus/server/internal/updates"
 	"findnodus/server/internal/web"
 )
 
@@ -26,6 +27,7 @@ func main() {
 		log.Fatalf("init store: %v", err)
 	}
 	hub := tracker.NewHub(store)
+	upd := updates.NewManager("data/updates")
 	ui := web.NewHandlers(store, hub, cfg.AdminUser, cfg.AdminPass)
 
 	mux := http.NewServeMux()
@@ -34,6 +36,9 @@ func main() {
 	mux.HandleFunc("/admin", ui.RequireAdmin(ui.AdminUI))
 	mux.HandleFunc("/ws", hub.ServeWS)
 	mux.HandleFunc("/health", ui.Health)
+	mux.HandleFunc("/api/version", upd.HandleVersion)
+	mux.HandleFunc("/updates/FindNodus.apk", upd.HandleDownloadAPK)
+	mux.HandleFunc("/api/admin/upload-apk", ui.RequireAdmin(upd.HandleUploadAPK))
 	mux.HandleFunc("/api/admin/devices", ui.RequireAdmin(ui.ListDevices))
 	mux.HandleFunc("/api/find", ui.FindLocation)
 	mux.HandleFunc("/api/find/ring", ui.RingDevice)

@@ -148,3 +148,36 @@ String normalizeServerUrl(String input) {
   }
   return 'ws://$host:8090/ws';
 }
+
+/// Converts a WebSocket URL (`ws://host:8090/ws` or `wss://host/ws`) to HTTP base (`http://host:8090`).
+String serverHttpBase(String wsUrl) {
+  var base = wsUrl.trim();
+  if (base.startsWith('wss://')) {
+    base = 'https://${base.substring(6)}';
+  } else if (base.startsWith('ws://')) {
+    base = 'http://${base.substring(5)}';
+  }
+  if (base.endsWith('/ws')) {
+    base = base.substring(0, base.length - 3);
+  }
+  return base.replaceAll(RegExp(r'/+$'), '');
+}
+
+/// Returns true if semantic version [remote] is strictly newer than [current].
+bool isNewerVersion(String remote, String current) {
+  List<int> parse(String v) {
+    final clean = v.trim().replaceFirst(RegExp(r'^[vV]'), '').split('+').first.split('-').first;
+    return clean.split('.').map((part) => int.tryParse(part) ?? 0).toList();
+  }
+
+  final r = parse(remote);
+  final c = parse(current);
+  final len = r.length > c.length ? r.length : c.length;
+  for (var i = 0; i < len; i++) {
+    final rv = i < r.length ? r[i] : 0;
+    final cv = i < c.length ? c[i] : 0;
+    if (rv > cv) return true;
+    if (rv < cv) return false;
+  }
+  return false;
+}

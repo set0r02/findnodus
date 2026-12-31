@@ -22,9 +22,14 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -112,6 +117,22 @@ class MainActivity : FlutterActivity() {
                 "flashTorch" -> {
                     val ms = (call.argument<Int>("durationMs") ?: 500).coerceIn(100, 3000)
                     result.success(flashCameraTorch(ms))
+                }
+                "getAppVersion" -> {
+                    val ver = try {
+                        packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0"
+                    } catch (_: Exception) {
+                        "1.0.0"
+                    }
+                    result.success(ver)
+                }
+                "downloadAndInstallApk" -> {
+                    val url = call.argument<String>("url")
+                    if (url.isNullOrBlank()) {
+                        result.success(false)
+                    } else {
+                        downloadAndInstallApk(url, result)
+                    }
                 }
                 "openUrl" -> {
                     val url = call.argument<String>("url")
@@ -365,5 +386,53 @@ class MainActivity : FlutterActivity() {
             }, (durationMs + 120).toLong())
         } catch (_: Exception) {
         }
+    }
+
+    private fun downloadAndInstallApk(apkUrl: String, result: MethodChannel.Result) {
+        Thread {
+            try {
+                val updatesDir = File(cacheDir, "updates")
+                if (!updatesDir.exists()) updatesDir.mkdirs()
+                val outFile = File(updatesDir, "FindNodus-update.apk")
+
+                val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = true
+                }
+                if (conn.responseCode !in 200..299) {
+                    conn.disconnect()
+                    mainHandler.post { result.success(false) }
+                    return@Thread
+                }
+                conn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                conn.disconnect()
+
+                mainHandler.post {
+                    try {
+                        val uri = FileProvider.getUriForFile(
+                            this,
+                            "$packageName.fileprovider",
+                            outFile
+                        )
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(installIntent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+            } catch (_: Exception) {
+                mainHandler.post { result.success(false) }
+            }
+        }.start()
     }
 }

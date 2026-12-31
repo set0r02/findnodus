@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -46,6 +47,12 @@ class FindController extends ChangeNotifier {
   String? _statusMessage;
   String? _errorMessage;
 
+  String _appVersion = '1.0.1';
+  String? _availableUpdateVersion;
+  String? _availableUpdateNotes;
+  String? _availableUpdateUrl;
+  bool _updatingNow = false;
+
   String get serverUrl => _serverUrl;
   String get myDeviceId => _myDeviceId;
   String get lastTargetId => _lastTargetId;
@@ -59,8 +66,13 @@ class FindController extends ChangeNotifier {
   DeviceLocationInfo? get foundDevice => _foundDevice;
   String? get statusMessage => _statusMessage;
   String? get errorMessage => _errorMessage;
+  String get appVersion => _appVersion;
+  String? get availableUpdateVersion => _availableUpdateVersion;
+  String? get availableUpdateNotes => _availableUpdateNotes;
+  bool get updatingNow => _updatingNow;
 
   Future<void> initialize() async {
+    _appVersion = await _bridge.getAppVersion();
     _hardwareId = await _bridge.getHardwareId();
     final savedUrl = await _bridge.getPref(_prefServerUrl);
     if (savedUrl != null && savedUrl.trim().isNotEmpty) {
@@ -258,6 +270,59 @@ class FindController extends ChangeNotifier {
     return _bridge.openUrl(url);
   }
 
+  Future<void> checkForUpdate() async {
+    final base = serverHttpBase(_serverUrl);
+    if (base.isEmpty) return;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final req = await client.getUrl(Uri.parse('$base/api/version'));
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return;
+      final body = await res.transform(utf8.decoder).join();
+      final data = jsonDecode(body);
+      if (data is! Map<String, dynamic>) return;
+      final hasApk = data['has_apk'] == true;
+      final remoteVer = data['version'] is String ? (data['version'] as String).trim() : '';
+      final apkPath = data['apk_path'] is String ? (data['apk_path'] as String).trim() : '/updates/FindNodus.apk';
+      final notes = data['notes'] is String ? (data['notes'] as String).trim() : '';
+      if (hasApk && remoteVer.isNotEmpty && isNewerVersion(remoteVer, _appVersion)) {
+        _availableUpdateVersion = remoteVer;
+        _availableUpdateNotes = notes.isNotEmpty ? notes : null;
+        _availableUpdateUrl = '$base$apkPath';
+        notifyListeners();
+      } else if (_availableUpdateVersion != null) {
+        _availableUpdateVersion = null;
+        _availableUpdateNotes = null;
+        _availableUpdateUrl = null;
+        notifyListeners();
+      }
+    } catch (_) {
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> installAvailableUpdate() async {
+    final url = _availableUpdateUrl;
+    if (url == null || url.isEmpty || _updatingNow) return;
+    _updatingNow = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    bool ok;
+    if (Platform.isAndroid) {
+      ok = await _bridge.downloadAndInstallApk(url);
+    } else {
+      ok = await _bridge.openUrl(url);
+    }
+
+    _updatingNow = false;
+    if (!ok) {
+      _errorMessage = 'Не удалось загрузить обновление. Проверьте соединение с сервером.';
+    }
+    notifyListeners();
+  }
+
   void clearBanner() {
     _statusMessage = null;
     _errorMessage = null;
@@ -294,6 +359,7 @@ class FindController extends ChangeNotifier {
         _errorMessage = null;
         notifyListeners();
         unawaited(reportTelemetryNow());
+        unawaited(checkForUpdate());
         break;
 
       case 'location_response':

@@ -20,6 +20,15 @@ void main() {
       expect(normalizeServerUrl('192.168.1.138:9090'), 'ws://192.168.1.138:9090/ws');
       expect(normalizeServerUrl('https://my.host.com'), 'wss://my.host.com/ws');
       expect(normalizeServerUrl('ws://10.0.0.5:8090/ws'), 'ws://10.0.0.5:8090/ws');
+      expect(serverHttpBase('ws://192.168.1.138:8090/ws'), 'http://192.168.1.138:8090');
+      expect(serverHttpBase('wss://my.host.com/ws'), 'https://my.host.com');
+    });
+
+    test('isNewerVersion compares semantic versions accurately', () {
+      expect(isNewerVersion('1.0.2', '1.0.1'), isTrue);
+      expect(isNewerVersion('1.1.0', '1.0.9'), isTrue);
+      expect(isNewerVersion('1.0.1', '1.0.1'), isFalse);
+      expect(isNewerVersion('1.0.0', '1.0.1'), isFalse);
     });
 
     test('ProtocolMessage encodes and decodes payload', () {

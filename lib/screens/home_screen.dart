@@ -138,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             _buildHeader(),
+            if (_ctrl.availableUpdateVersion != null) _buildUpdateBanner(),
             if (_ctrl.ringingNow) _buildRingingBanner(),
             if (_ctrl.errorMessage != null)
               _buildNoticeBanner(_ctrl.errorMessage!, isError: true)
@@ -257,6 +258,86 @@ class _HomeScreenState extends State<HomeScreen> {
               color: PastelPalette.lavender,
               size: 20,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpdateBanner() {
+    final ver = _ctrl.availableUpdateVersion ?? '';
+    final notes = _ctrl.availableUpdateNotes;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: PastelPalette.subtleCardGradient,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: PastelPalette.lavender.withOpacity(0.55)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: PastelPalette.primaryGradient,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.system_update_rounded,
+                color: Color(0xFF181422), size: 19),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Доступно обновление v$ver',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: PastelPalette.textPrimary,
+                  ),
+                ),
+                if (notes != null && notes.isNotEmpty)
+                  Text(
+                    notes,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: PastelPalette.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: _ctrl.updatingNow ? null : _ctrl.installAvailableUpdate,
+            style: FilledButton.styleFrom(
+              backgroundColor: PastelPalette.lavender,
+              foregroundColor: const Color(0xFF181422),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              minimumSize: const Size(0, 36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
+            child: _ctrl.updatingNow
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF181422),
+                    ),
+                  )
+                : const Text(
+                    'Обновить',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
           ),
         ],
       ),

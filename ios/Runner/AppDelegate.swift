@@ -68,6 +68,9 @@ import UIKit
         let args = call.arguments as? [String: Any]
         let ms = (args?["durationMs"] as? Int) ?? 500
         result(self.flashCameraTorch(durationMs: ms))
+      case "getAppVersion":
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        result(ver)
       case "openUrl":
         let args = call.arguments as? [String: Any]
         if let urlStr = args?["url"] as? String, let url = URL(string: urlStr) {

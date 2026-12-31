@@ -112,6 +112,23 @@ class DeviceBridge {
     } catch (_) {}
   }
 
+  Future<String> getAppVersion() async {
+    try {
+      final ver = await _channel.invokeMethod<String>('getAppVersion');
+      if (ver != null && ver.trim().isNotEmpty) return ver.trim();
+    } catch (_) {}
+    return '1.0.1';
+  }
+
+  Future<bool> downloadAndInstallApk(String url) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('downloadAndInstallApk', {'url': url});
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> openUrl(String url) async {
     try {
       final ok = await _channel.invokeMethod<bool>('openUrl', {'url': url});
