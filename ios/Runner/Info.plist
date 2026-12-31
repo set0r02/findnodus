@@ -30,6 +30,8 @@
 	<string>FindNodus использует геолокацию, чтобы показывать местоположение устройства на карте при его поиске.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>FindNodus использует геолокацию для обновления координат устройства.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FindNodus использует вспышку камеры (0.5 сек), чтобы вы могли быстро найти телефон в темноте.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>FindNodus подключается к вашему серверу в локальной сети для обмена координатами и сигналами поиска.</string>
 	<key>NSAppTransportSecurity</key>
