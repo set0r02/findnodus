@@ -132,5 +132,5 @@ String normalizeServerUrl(String input) {
   if (host.contains(':')) {
     return 'ws://$host/ws';
   }
-  return 'ws://$host:8080/ws';
+  return 'ws://$host:8090/ws';
 }

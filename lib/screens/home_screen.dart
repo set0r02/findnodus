@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   fontSize: 14.5,
                 ),
                 decoration: const InputDecoration(
-                  hintText: '192.168.1.138 или ws://IP:8080/ws',
+                  hintText: '192.168.1.138 или ws://IP:8090/ws',
                 ),
               ),
               const SizedBox(height: 16),
@@ -517,7 +517,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Откройте в браузере http://<IP-сервера>:8080/find и введите ваш постоянный ID — телефон сразу появится на живой карте.',
+                      'Откройте в браузере http://<IP-сервера>:8090 — телефон сразу появится на живой карте OpenStreetMap.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: PastelPalette.textSecondary,

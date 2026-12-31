@@ -14,7 +14,7 @@ class FindController extends ChangeNotifier {
   })  : _bridge = bridge ?? DeviceBridge(),
         _client = client ?? SignalingClient();
 
-  static const String defaultServerUrl = 'ws://192.168.1.138:8080/ws';
+  static const String defaultServerUrl = 'ws://192.168.1.138:8090/ws';
   static const String _prefServerUrl = 'server_url';
   static const String _prefDeviceId = 'device_id';
   static const String _prefLastTarget = 'last_target_id';

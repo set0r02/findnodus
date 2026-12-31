@@ -16,10 +16,10 @@ void main() {
     });
 
     test('normalizeServerUrl handles IP, http, https, ws, wss', () {
-      expect(normalizeServerUrl('192.168.1.138'), 'ws://192.168.1.138:8080/ws');
+      expect(normalizeServerUrl('192.168.1.138'), 'ws://192.168.1.138:8090/ws');
       expect(normalizeServerUrl('192.168.1.138:9090'), 'ws://192.168.1.138:9090/ws');
       expect(normalizeServerUrl('https://my.host.com'), 'wss://my.host.com/ws');
-      expect(normalizeServerUrl('ws://10.0.0.5:8080/ws'), 'ws://10.0.0.5:8080/ws');
+      expect(normalizeServerUrl('ws://10.0.0.5:8090/ws'), 'ws://10.0.0.5:8090/ws');
     });
 
     test('ProtocolMessage encodes and decodes payload', () {
