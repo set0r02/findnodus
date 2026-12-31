@@ -155,6 +155,8 @@ import UIKit
         let mgr = CLLocationManager()
         mgr.delegate = self
         mgr.desiredAccuracy = kCLLocationAccuracyBest
+        mgr.allowsBackgroundLocationUpdates = true
+        mgr.pausesLocationUpdatesAutomatically = false
         self.locationManager = mgr
       }
       guard let mgr = self.locationManager else {
