@@ -50,3 +50,11 @@ app.*.map.json
 # FindNodus Go Server binaries & runtime data
 server/bin/
 server/data/
+
+# Runtime device data & local secrets (never push to GitHub)
+data/
+*devices*.json
+.vps_servers.json
+Connect-VPS.*
+*.key
+id_ed25519*
